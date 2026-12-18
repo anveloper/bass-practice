@@ -72,6 +72,7 @@ function drawChords(track, start, count, columns) {
   paper.replaceChildren(grid);
 }
 
+const scoreRows = new Map();
 function drawScore(track, start, count, columns) {
   if (
     mode === "Tab" &&
@@ -142,6 +143,9 @@ function drawScore(track, start, count, columns) {
       "aria-label",
       `${part.firstMasterBarIndex + 1}–${part.lastMasterBarIndex + 1}마디`,
     );
+    const row = { svg, x: part.x, y: part.y, renderer };
+    for (let i = part.firstMasterBarIndex; i <= part.lastMasterBarIndex; i++)
+      scoreRows.set(i, row);
     rows.append(svg);
   });
   renderer.renderScore(active.score, [active.track]);
@@ -156,6 +160,7 @@ function drawScore(track, start, count, columns) {
 
 let pageStart, columns;
 function render() {
+  scoreRows.clear();
   const entry = active;
   $("title").textContent = entry.title || entry.label;
   $("detail").textContent = entry.local
@@ -201,6 +206,7 @@ function render() {
     const track = entry.score.tracks[entry.track];
     (mode === "Chords" ? drawChords : drawScore)(track, start, count, columns);
   } catch (error) {
+    scoreRows.clear();
     console.error(error);
     paper.textContent =
       "이 페이지를 표시하지 못했습니다. 다른 악보 보기를 선택하세요.";

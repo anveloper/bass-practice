@@ -367,3 +367,9 @@ a {
   background: #e5efff;
   box-shadow: inset 3px 0 #1957cb;
 }
+.playback-cursor {
+  stroke: #1555df;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.82;
+}

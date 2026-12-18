@@ -21,11 +21,21 @@ function scoreTimeline(score, track) {
     tempos[i].time = seconds(tempos[i].tick, tempos[i - 1]);
   const time = (tick) =>
     seconds(tick, tempos.findLast((t) => t.tick <= tick) ?? tempos[0]);
-  const bars = generator.tickLookup.masterBars.map((bar) => ({
-    index: bar.masterBar.index,
-    start: time(bar.start),
-    end: time(bar.end),
-  }));
+  const visible = new Set([track]);
+  const bars = generator.tickLookup.masterBars.map((bar) => {
+    const beats = [];
+    // Lookup slices are relative to this occurrence of the bar, including repeats.
+    for (let slice = bar.firstBeat; slice; slice = slice.nextBeat) {
+      const beat = slice.getVisibleBeatAtStart(visible);
+      if (beat) beats.push({ beat, time: time(bar.start + slice.start) });
+    }
+    return {
+      index: bar.masterBar.index,
+      start: time(bar.start),
+      end: time(bar.end),
+      beats,
+    };
+  });
   let end = bars.at(-1)?.end ?? 0;
   for (const note of notes) {
     note.start = time(note.start);
@@ -78,6 +88,42 @@ function markBar(index) {
       : paper.children[Math.floor((index - pageStart) / columns)];
   marker?.setAttribute("data-playing", "true");
 }
+function moveCursor() {
+  const s = session;
+  const row = scoreRows.get(s.bar);
+  const bar = timeline?.bars[s.cursor];
+  if (!row || !bar || bar.index !== s.bar) return;
+  if (s.row !== row || s.current !== bar) {
+    const lookup = row.renderer.boundsLookup;
+    const bounds = lookup.findMasterBarByIndex(s.bar)?.lineAlignedBounds;
+    if (!bounds) return;
+    s.row = row;
+    s.current = bar;
+    s.points = [{ time: bar.start, x: bounds.x }];
+    for (const { beat, time } of bar.beats) {
+      const x = lookup.findBeat(beat)?.onNotesX;
+      if (Number.isFinite(x)) s.points.push({ time, x });
+    }
+    s.points.push({ time: bar.end, x: bounds.x + bounds.w });
+    const line = (s.line ??= document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "line",
+    ));
+    line.setAttribute("class", "playback-cursor");
+    line.setAttribute("y1", bounds.y - row.y);
+    line.setAttribute("y2", bounds.y + bounds.h - row.y);
+    if (line.parentNode !== row.svg) row.svg.append(line);
+  }
+  const i = s.points.findLastIndex((p) => p.time <= s.now);
+  const from = s.points[Math.max(0, i)],
+    to = s.points[i + 1];
+  const x =
+    to && i >= 0
+      ? from.x + ((to.x - from.x) * (s.now - from.time)) / (to.time - from.time)
+      : from.x;
+  s.line.setAttribute("x1", x - row.x);
+  s.line.setAttribute("x2", x - row.x);
+}
 function updatePlayback() {
   const ready = active.score && !active.loading;
   scorePlay.disabled = !ready || !!session?.pending;
@@ -88,7 +134,10 @@ function updatePlayback() {
     : ready
       ? "합성 베이스 · 현재 페이지부터 첫 음 재생"
       : "";
-  if (session) markBar(session.bar);
+  if (session) {
+    markBar(session.bar);
+    moveCursor();
+  }
 }
 function silence() {
   clearTimeout(session.timer);
@@ -99,6 +148,7 @@ function silence() {
 }
 function stopScore() {
   if (session) silence();
+  session?.line?.remove();
   session = null;
   marker?.setAttribute("data-playing", "false");
   marker = null;
@@ -115,6 +165,11 @@ function schedule() {
     const note = timeline.notes[s.next++];
     if (note.end > now) soundNote(s.output, note, s.origin);
   }
+  syncPosition(s, now);
+  s.timer = setTimeout(schedule, 30);
+}
+function syncPosition(s, now) {
+  s.now = now;
   while (timeline.bars[s.cursor + 1]?.start <= now) s.cursor++;
   const current = timeline.bars[s.cursor];
   const bar = current.index;
@@ -123,8 +178,7 @@ function schedule() {
     s.bar = active.position = bar;
     if (bar < pageStart || bar >= pageStart + columns * 3) render();
     else updatePlayback();
-  }
-  s.timer = setTimeout(schedule, 30);
+  } else moveCursor();
 }
 scorePlay.onclick = async () => {
   if (session?.output) {
@@ -133,6 +187,7 @@ scorePlay.onclick = async () => {
       audio.currentTime - session.origin,
     );
     silence();
+    syncPosition(session, session.offset);
     updatePlayback();
     return;
   }
