@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./vendor/alphatab/alphaTab.min.js"></script>
     <script defer src="./library.js"></script>
+    <script defer src="./playback.js"></script>
     <script defer src="./app.js"></script>
   </head>
   <body>
@@ -37,6 +38,11 @@
             <input type="file" id="file" hidden accept=".alphatex,.atex,.txt,.musicxml,.xml,.mxl,.gp,.gp3,.gp4,.gp5,.gpx" />
             <div id="modes" role="group" aria-label="악보 표시"><button data-mode="Tab">TAB</button><button data-mode="Score">오선</button><button data-mode="ScoreTab">오선 + TAB</button><button data-mode="Chords">코드</button></div>
           </div>
+        </div>
+        <div id="transport" role="group" aria-label="악보 재생">
+          <button id="score-play" disabled>▶ 악보 재생</button>
+          <button id="score-stop" disabled>■ 정지</button>
+          <span id="score-status"></span>
         </div>
         <p id="error" role="alert"></p>
         <div id="paper" aria-live="polite">악보 불러오는 중…</div>

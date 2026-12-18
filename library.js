@@ -22,6 +22,6 @@ const library = [
     alphaTex: exercise,
   },
   { label: "It's a Vibe", src: "./scores/its-a-vibe.json" },
-  { label: "1월 레슨" },
+  { label: "왕벌의 비행", src: "./scores/flight-of-the-bumblebee.json", hint: "중급 · 64 BPM · 반음계 16분음표와 현 이동" },
   { label: "2월 레슨" },
 ];

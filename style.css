@@ -219,6 +219,7 @@ select {
 }
 #paper svg {
   display: block;
+  pointer-events: none;
   width: 100%;
   height: auto;
   overflow: visible;
@@ -338,4 +339,31 @@ a {
   footer {
     justify-content: flex-end;
   }
+}
+#transport {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 1.5% 0;
+  font-size: 14px;
+}
+#transport button {
+  white-space: nowrap;
+  background: #edf1f7;
+}
+#transport #score-play {
+  background: #1957cb;
+  color: white;
+  min-width: 104px;
+}
+#score-status {
+  color: #51637c;
+  font-size: 12px;
+  word-break: keep-all;
+}
+#paper [data-playing="true"] {
+  background: #e5efff;
+  box-shadow: inset 3px 0 #1957cb;
 }

@@ -33,7 +33,45 @@ const nodes = Object.fromEntries(
 );
 for (const [, mode] of html.matchAll(/data-mode="(.*?)"/g))
   nodes.modes.append(Object.assign(new Element(), { dataset: { mode } }));
+const sounds = [];
+class AudioNode {
+  frequency = {};
+  gain = {
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  };
+  connect(target) {
+    return target;
+  }
+  disconnect() {}
+  start(time) {
+    this.startTime = time;
+    sounds.push(this);
+  }
+  stop(time) {
+    this.endTime = time;
+  }
+}
+let scheduled;
 const context = vm.createContext({
+  AudioContext: class {
+    currentTime = 0;
+    async resume() {}
+    createOscillator() {
+      return new AudioNode();
+    }
+    createGain() {
+      return new AudioNode();
+    }
+  },
+  setTimeout(callback) {
+    scheduled = callback;
+    return 1;
+  },
+  clearTimeout() {
+    scheduled = null;
+  },
   console,
   document: {
     getElementById: (id) => nodes[id],
@@ -71,6 +109,66 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(library.children.length, 4);
   assert.equal(paper.children.length, 3);
   assert.equal(range.textContent, "1–12마디");
+  const play = nodes["score-play"],
+    stop = nodes["score-stop"];
+  await play.click();
+  assert.equal(sounds.length, 1);
+  assert.ok(Math.abs(sounds[0].frequency.value - 43.65) < 0.01);
+  assert.equal(sounds[0].endTime, 0.5);
+  const firstRow = paper.children[0];
+  run("audio.currentTime = 0.2");
+  await play.click();
+  assert.equal(scheduled, null);
+  await play.click();
+  assert.equal(sounds.at(-1).endTime, 0.5);
+  run("audio.currentTime = 2.1");
+  scheduled();
+  assert.equal(paper.children[0], firstRow);
+  assert.match(nodes["score-status"].textContent, /2마디/);
+  run("audio.currentTime = 24.1");
+  scheduled();
+  assert.equal(range.textContent, "13–24마디");
+  assert.equal(paper.children[0]["data-playing"], "true");
+  prev.click();
+  assert.equal(scheduled, null);
+  paper.clientWidth = 354;
+  await library.children[1].click();
+  await play.click();
+  assert.equal(range.textContent, "7–12마디");
+  assert.match(nodes["score-status"].textContent, /7마디/);
+  assert.ok(Math.abs(sounds.at(-1).frequency.value - 82.41) < 0.01);
+  assert.ok(Math.abs(sounds.at(-1).endTime - 24.1 - 60 / 128 / 4) < 1e-6);
+  run("audio.currentTime = 24.4");
+  scheduled();
+  assert.match(nodes["score-status"].textContent, /8마디 · 쉼표/);
+  await library.children.at(-1).click();
+  assert.equal(scheduled, null);
+  assert.ok(play.disabled);
+  context.fixture = String.raw`\tempo 120
+\track "Bass" \tuning (G2 D2 A1 E1)
+0.4.4 r.4 (1.3 2.2).2 | \tempo 60 1.4.1
+\track "Other" 1.1.1`;
+  await run('select({local:true},{name:"tracks.atex",text:async()=>fixture})');
+  await play.click();
+  assert.deepEqual(
+    JSON.parse(
+      run("JSON.stringify(timeline.notes.map(n=>[n.key,n.start,n.end]))"),
+    ),
+    [
+      [28, 0, 0.5],
+      [34, 1, 2],
+      [40, 1, 2],
+      [29, 2, 6],
+    ],
+  );
+  nodes.tracks.selectedIndex = 1;
+  nodes.tracks.onchange();
+  assert.equal(scheduled, null);
+  await play.click();
+  assert.equal(run("timeline.notes.length"), 1);
+  assert.equal(run("timeline.notes[0].key"), 65);
+  stop.click();
+  assert.equal(scheduled, null);
   let pages = 0,
     maxHeight = 0;
   for (const [index, total] of [
@@ -117,7 +215,7 @@ const run = (code) => vm.runInContext(code, context);
       assert.equal(run("active.position"), total - 2 * size);
     }
   }
-  await library.children[2].click();
+  await library.children.at(-1).click();
   assert.ok(nodes.pager.hidden);
   await run(
     'select(active,{name:"test.atex",text:async()=>exercise.split(" | ").slice(0,7).join(" | ")})',

@@ -1,4 +1,3 @@
-const $ = (id) => document.getElementById(id);
 const paper = $("paper"),
   picker = $("file"),
   tracks = $("tracks");
@@ -155,6 +154,7 @@ function drawScore(track, start, count, columns) {
   paper.replaceChildren(rows);
 }
 
+let pageStart, columns;
 function render() {
   const entry = active;
   $("title").textContent = entry.title || entry.label;
@@ -166,6 +166,7 @@ function render() {
   $("pager").hidden = !entry.score;
   $("modes").hidden = !entry.score;
   if (!entry.score) {
+    updatePlayback();
     paper.textContent = entry.loading
       ? "악보 불러오는 중…"
       : entry.local
@@ -174,9 +175,10 @@ function render() {
     return;
   }
   const total = entry.score.masterBars.length;
-  const columns = paper.clientWidth < 800 ? 2 : 4;
+  columns = paper.clientWidth < 800 ? 2 : 4;
   const size = columns * 3;
   const start = Math.floor(entry.position / size) * size;
+  pageStart = start;
   const count = Math.min(total - start, size);
   $("prev").disabled = start === 0;
   $("next").disabled = start + count === total;
@@ -184,10 +186,12 @@ function render() {
   $("page").textContent =
     `${start / size + 1} / ${Math.ceil(total / size)} 페이지`;
   $("prev").onclick = () => {
+    stopScore();
     entry.position = start - size;
     render();
   };
   $("next").onclick = () => {
+    stopScore();
     entry.position = start + size;
     render();
   };
@@ -201,11 +205,14 @@ function render() {
     paper.textContent =
       "이 페이지를 표시하지 못했습니다. 다른 악보 보기를 선택하세요.";
   }
+  updatePlayback();
 }
 
 async function select(entry, file) {
   const token = ++request;
   active = entry;
+  stopScore();
+  timeline = null;
   $("error").textContent = "";
   for (const button of $("library").children)
     button.setAttribute("aria-pressed", button.textContent === entry.label);
@@ -269,6 +276,8 @@ picker.onchange = () => {
   picker.value = "";
 };
 tracks.onchange = () => {
+  stopScore();
+  timeline = null;
   active.track = tracks.selectedIndex;
   render();
 };
