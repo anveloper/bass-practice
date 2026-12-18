@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" />
+    <title>베이스 연습실</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./vendor/alphatab/alphaTab.min.js"></script>
+    <script defer src="./library.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1><span aria-hidden="true">&#xE062;</span> 베이스 연습실</h1>
+        <div id="tempo" role="group" aria-label="메트로놈">
+          <span id="pulse" aria-hidden="true"></span>메트로놈
+          <button id="down" aria-label="1 BPM 낮추기">−</button>
+          <label><input id="bpm" type="number" inputmode="numeric" min="30" max="240" value="80" /> BPM</label>
+          <button id="up" aria-label="1 BPM 높이기">+</button>
+          <button id="play" aria-pressed="false">▶ 시작</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <nav aria-label="연습 선택" id="library"></nav>
+      <section aria-labelledby="title">
+        <div class="tools">
+          <div>
+            <h2 id="title">크로매틱 1–2–3–4</h2>
+            <p id="detail"></p>
+          </div>
+          <div id="options">
+            <select id="tracks" aria-label="트랙 선택" hidden></select>
+            <button id="open" hidden>악보 열기</button>
+            <input type="file" id="file" hidden accept=".alphatex,.atex,.txt,.musicxml,.xml,.mxl,.gp,.gp3,.gp4,.gp5,.gpx" />
+            <div id="modes" role="group" aria-label="악보 표시"><button data-mode="Tab">TAB</button><button data-mode="Score">오선</button><button data-mode="ScoreTab">오선 + TAB</button><button data-mode="Chords">코드</button></div>
+          </div>
+        </div>
+        <p id="error" role="alert"></p>
+        <div id="paper" aria-live="polite">악보 불러오는 중…</div>
+        <div id="pager">
+          <button id="prev" disabled>‹ 이전</button>
+          <div role="status"><strong id="range"></strong><span id="page"></span></div>
+          <button id="next" disabled>다음 ›</button>
+        </div>
+      </section>
+      <footer><span>← → 페이지 이동</span><a href="./vendor/alphatab/SOURCES.txt">alphaTab 1.9.0 · Bravura</a></footer>
+    </main>
+  </body>
+</html>

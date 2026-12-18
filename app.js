@@ -1,0 +1,358 @@
+const $ = (id) => document.getElementById(id);
+const paper = $("paper"),
+  picker = $("file"),
+  tracks = $("tracks");
+let active,
+  mode = "ScoreTab",
+  request = 0;
+const localNote =
+  "이 탭에서만 사용하며 새로고침하면 사라집니다. 파일은 업로드하지 않습니다.";
+
+function parse(data) {
+  const loader = alphaTab.importer.ScoreLoader;
+  const score =
+    typeof data === "string"
+      ? loader.loadAlphaTex(data)
+      : loader.loadScoreFromBytes(data);
+  if (!score.masterBars.length || !score.tracks.length) throw Error("빈 악보");
+  for (const track of score.tracks) {
+    for (const staff of track.staves) {
+      if (staff.isPercussion) continue;
+      if (staff.tuning.length) {
+        staff.showTablature = true;
+        staff.showStandardNotation = true;
+        if (staff.tuning.join() === "43,38,33,28")
+          for (const bar of staff.bars) bar.clef = alphaTab.model.Clef.F4;
+      }
+    }
+  }
+  score.stylesheet.multiTrackMultiBarRest = false;
+  score.stylesheet.perTrackMultiBarRest = null;
+  return score;
+}
+
+function chordNames(track, index) {
+  const events = [];
+  for (const staff of track.staves)
+    for (const voice of staff.bars[index]?.voices ?? []) {
+      for (const beat of voice.beats) {
+        const name = beat.chord?.name?.trim();
+        if (name) events.push({ time: beat.displayStart, name });
+      }
+    }
+  return events.sort((a, b) => a.time - b.time).map((e) => e.name);
+}
+
+function drawChords(track, start, count, columns) {
+  const bars = Array.from(
+    { length: active.score.masterBars.length },
+    (_, i) => {
+      const events = chordNames(track, i);
+      return events.length
+        ? events
+        : active.track === 0
+          ? (active.chords?.[i] ?? [])
+          : [];
+    },
+  );
+  if (!bars.some((bar) => bar.length)) {
+    paper.textContent =
+      "이 트랙에 코드 정보가 없습니다. TAB 또는 오선을 선택하세요.";
+    return;
+  }
+  const grid = document.createElement("div");
+  grid.className = "chords";
+  grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  bars.slice(start, start + count).forEach((names, i) => {
+    const cell = document.createElement("div"),
+      number = document.createElement("small");
+    number.textContent = start + i + 1;
+    cell.append(number, names.length ? names.join("  ") : "—");
+    grid.append(cell);
+  });
+  paper.replaceChildren(grid);
+}
+
+function drawScore(track, start, count, columns) {
+  if (
+    mode === "Tab" &&
+    !track.staves.some((s) => s.showTablature && s.tuning.length)
+  ) {
+    paper.textContent =
+      "이 트랙에 현 정보가 없어 TAB을 표시할 수 없습니다. 오선을 선택하세요.";
+    return;
+  }
+  const settings = new alphaTab.Settings();
+  Object.assign(settings.core, {
+    engine: "svg",
+    enableLazyLoading: false,
+    useWorkers: false,
+  });
+  Object.assign(settings.display, {
+    barsPerRow: columns,
+    barCountPerPartial: columns,
+    startBar: start + 1,
+    barCount: count,
+    staveProfile: alphaTab.StaveProfile[mode],
+    padding: [9, 8],
+    lastSystemFillThreshold: 0,
+  });
+  for (let i = 0; i <= alphaTab.NotationElement.ChordDiagrams; i++)
+    settings.notation.elements.set(i, false);
+  settings.notation.elements.set(alphaTab.NotationElement.EffectTempo, false);
+  if (columns === 2) settings.display.resources.tablatureFont.size = 16;
+  const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+  renderer.width = Math.max(
+    paper.clientWidth,
+    columns * (active.alphaTex === exercise ? 165 : 290),
+  );
+  const rows = document.createDocumentFragment();
+  let failed = false;
+  renderer.error.on(() => (failed = true));
+  renderer.partialRenderFinished.on((part) => {
+    const svg = new DOMParser().parseFromString(
+      part.renderResult,
+      "image/svg+xml",
+    ).documentElement;
+    if (svg.localName !== "svg") throw Error("SVG");
+    for (const el of svg.querySelectorAll("*")) {
+      if (
+        ![
+          "g",
+          "path",
+          "rect",
+          "text",
+          "circle",
+          "line",
+          "ellipse",
+          "polygon",
+          "polyline",
+          "tspan",
+          "defs",
+          "clipPath",
+        ].includes(el.localName)
+      )
+        el.remove();
+      for (const attr of [...el.attributes])
+        if (/^on|href/i.test(attr.name) || /url\s*\(/i.test(attr.value))
+          el.removeAttribute(attr.name);
+    }
+    svg.setAttribute("viewBox", `0 0 ${part.width} ${part.height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute(
+      "aria-label",
+      `${part.firstMasterBarIndex + 1}–${part.lastMasterBarIndex + 1}마디`,
+    );
+    rows.append(svg);
+  });
+  renderer.renderScore(active.score, [active.track]);
+  if (
+    failed ||
+    renderer.boundsLookup.staffSystems.length !== Math.ceil(count / columns) ||
+    !rows.childElementCount
+  )
+    throw Error("렌더링 실패");
+  paper.replaceChildren(rows);
+}
+
+function render() {
+  const entry = active;
+  $("title").textContent = entry.title || entry.label;
+  $("detail").textContent = entry.local
+    ? localNote
+    : entry.hint || entry.artist || "";
+  $("open").hidden = !entry.local;
+  tracks.hidden = !(entry.score?.tracks.length > 1);
+  $("pager").hidden = !entry.score;
+  $("modes").hidden = !entry.score;
+  if (!entry.score) {
+    paper.textContent = entry.loading
+      ? "악보 불러오는 중…"
+      : entry.local
+        ? "악보 열기에서 alphaTex, MusicXML 또는 Guitar Pro 파일을 선택하세요."
+        : "악보를 열 수 없습니다. 연습곡을 다시 선택하세요.";
+    return;
+  }
+  const total = entry.score.masterBars.length;
+  const columns = paper.clientWidth < 800 ? 2 : 4;
+  const size = columns * 3;
+  const start = Math.floor(entry.position / size) * size;
+  const count = Math.min(total - start, size);
+  $("prev").disabled = start === 0;
+  $("next").disabled = start + count === total;
+  $("range").textContent = `${start + 1}–${start + count}마디`;
+  $("page").textContent =
+    `${start / size + 1} / ${Math.ceil(total / size)} 페이지`;
+  $("prev").onclick = () => {
+    entry.position = start - size;
+    render();
+  };
+  $("next").onclick = () => {
+    entry.position = start + size;
+    render();
+  };
+  for (const button of $("modes").children)
+    button.setAttribute("aria-pressed", button.dataset.mode === mode);
+  try {
+    const track = entry.score.tracks[entry.track];
+    (mode === "Chords" ? drawChords : drawScore)(track, start, count, columns);
+  } catch (error) {
+    console.error(error);
+    paper.textContent =
+      "이 페이지를 표시하지 못했습니다. 다른 악보 보기를 선택하세요.";
+  }
+}
+
+async function select(entry, file) {
+  const token = ++request;
+  active = entry;
+  $("error").textContent = "";
+  for (const button of $("library").children)
+    button.setAttribute("aria-pressed", button.textContent === entry.label);
+  if (file || (!entry.score && !entry.local)) {
+    entry.loading = true;
+    render();
+    try {
+      let data;
+      if (file)
+        data = /\.(alphatex|atex|txt)$/i.test(file.name)
+          ? await file.text()
+          : new Uint8Array(await file.arrayBuffer());
+      else if (entry.src) {
+        const response = await fetch(entry.src);
+        if (!response.ok) throw Error("HTTP " + response.status);
+        data = entry.src.endsWith(".json")
+          ? await response.json()
+          : /\.(alphatex|atex|txt)$/i.test(entry.src)
+            ? await response.text()
+            : new Uint8Array(await response.arrayBuffer());
+      } else data = entry.alphaTex;
+      if (token !== request) return;
+      const score = parse(data.alphaTex ?? data);
+      Object.assign(entry, {
+        score,
+        title: file?.name || data.title || entry.title || score.title,
+        artist: data.artist || score.artist,
+        chords: data.chords ?? entry.chords,
+        track: 0,
+        position: 0,
+      });
+    } catch (error) {
+      if (token !== request) return;
+      console.error(error);
+      $("error").textContent =
+        "악보를 읽지 못했습니다. 파일 형식과 내용을 확인하세요.";
+    } finally {
+      entry.loading = false;
+    }
+  }
+  tracks.replaceChildren(
+    ...(entry.score?.tracks ?? []).map(
+      (track, i) => new Option(track.name || `트랙 ${i + 1}`, i),
+    ),
+  );
+  tracks.selectedIndex = entry.track ?? -1;
+  render();
+}
+
+for (const entry of library) {
+  entry.local = !entry.src && !entry.alphaTex;
+  const button = document.createElement("button");
+  button.textContent = entry.label;
+  button.onclick = () => select(entry);
+  $("library").append(button);
+}
+$("open").onclick = () => picker.click();
+picker.onchange = () => {
+  const file = picker.files[0];
+  if (file) select(active, file);
+  picker.value = "";
+};
+tracks.onchange = () => {
+  active.track = tracks.selectedIndex;
+  render();
+};
+for (const button of $("modes").children)
+  button.onclick = () => {
+    mode = button.dataset.mode;
+    render();
+  };
+document.addEventListener("keydown", (event) => {
+  if (
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.target.matches("input,select")
+  )
+    return;
+  if (active.score && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    $(event.key === "ArrowLeft" ? "prev" : "next").click();
+  }
+});
+select(library[0]);
+let width = paper.clientWidth;
+new ResizeObserver(() => {
+  if (width !== paper.clientWidth) {
+    width = paper.clientWidth;
+    render();
+  }
+}).observe(paper);
+
+const bpm = $("bpm"),
+  play = $("play");
+let audio, timer, deadline;
+function setTempo(delta) {
+  bpm.value = Math.min(
+    240,
+    Math.max(30, Math.round(Number(bpm.value) || 80) + delta),
+  );
+}
+bpm.onchange = () => setTempo(0);
+$("down").onclick = () => setTempo(-1);
+$("up").onclick = () => setTempo(1);
+function tick() {
+  const osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    now = audio.currentTime;
+  osc.frequency.value = 1100;
+  gain.gain.setValueAtTime(0.28, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(now);
+  osc.stop(now + 0.06);
+  $("pulse").animate(
+    [{ background: "#1555df" }, { background: "#ccd4df" }],
+    150,
+  );
+  deadline =
+    Math.max(deadline, performance.now() - 30) +
+    60000 / Math.min(240, Math.max(30, Number(bpm.value) || 80));
+  timer = setTimeout(tick, deadline - performance.now());
+}
+function stop() {
+  clearTimeout(timer);
+  timer = null;
+  play.textContent = "▶ 시작";
+  play.setAttribute("aria-pressed", false);
+}
+play.onclick = async () => {
+  if (timer) return stop();
+  try {
+    setTempo(0);
+    audio ??= new AudioContext();
+    play.disabled = true;
+    await audio.resume();
+    deadline = performance.now();
+    tick();
+    play.textContent = "■ 정지";
+    play.setAttribute("aria-pressed", true);
+  } catch {
+    stop();
+    $("error").textContent =
+      "메트로놈을 시작할 수 없습니다. 브라우저의 오디오 설정을 확인하세요.";
+  } finally {
+    play.disabled = false;
+  }
+};
+window.addEventListener("pagehide", stop);
