@@ -21,7 +21,32 @@ const library = [
     hint: "4현 베이스 · E–A–D–G 왕복 후 한 프렛씩 이동",
     alphaTex: exercise,
   },
-  { label: "It's a Vibe", src: "./scores/its-a-vibe.json" },
-  { label: "왕벌의 비행", src: "./scores/flight-of-the-bumblebee.json", hint: "중급 · 64 BPM · 반음계 16분음표와 현 이동" },
-  { label: "2월 레슨" },
+  {
+    label: "Maria También (Live on KEXP)",
+    artist: "Khruangbin",
+    video: "fcaWN3ZJnhs",
+    duration: "3분 14초",
+    hint: "Laura Lee의 반복되는 펑크 그루브와 쉼표",
+    tab: "https://www.songsterr.com/a/wsa/khruangbin-maria-tambien-live-on-kexp-bass-tab-s638410",
+  },
+  {
+    label: "Dean Town",
+    artist: "Vulfpeck",
+    video: "le0BLAEO93g",
+    duration: "3분 33초",
+    hint: "Joe Dart의 16분음표, 반음계 연결과 빠른 현 이동",
+    tab: "https://www.songsterr.com/a/wsa/vulfpeck-dean-town-bass-tab-s450334",
+    publisher:
+      "https://www.basslinepublishing.com/video-course/vulfpeck-dean-town/",
+  },
+  {
+    video: "3dm_5qWWDV8",
+    label: "Hysteria",
+    artist: "Muse",
+    duration: "3분 47초",
+    hint: "현을 바꾸면서 연속 16분음표를 고르게 연주하기",
+    tab: "https://www.songsterr.com/a/wsa/muse-hysteria-bass-tab-s11430t4",
+    publisher: "https://www.guitar-pro.com/tabs/t/3362-hysteria",
+  },
 ];
+const sample = { label: "It's a Vibe", src: "./scores/its-a-vibe.json" };

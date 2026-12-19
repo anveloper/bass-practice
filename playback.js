@@ -13,6 +13,7 @@ function scoreTimeline(score, track) {
   };
   handler.addTempo = (tick, bpm) => tempos.push({ tick, bpm });
   generator.generate();
+  tempos.sort((a, b) => a.tick - b.tick);
 
   // Convert both ends independently so sustained notes can span tempo changes.
   const seconds = (tick, tempo) =>
@@ -48,12 +49,12 @@ function scoreTimeline(score, track) {
     while (notes[next]?.end <= bar.start) next++;
     bar.rest = !(notes[next]?.start < bar.end);
   }
-  return { bars, notes, end };
+  return { bars, notes, end, tempos };
 }
 
-function soundNote(output, note, origin) {
-  const start = Math.max(audio.currentTime, origin + note.start);
-  const end = origin + note.end;
+function soundNote(output, note, origin, rate) {
+  const start = Math.max(audio.currentTime, origin + note.start / rate);
+  const end = origin + note.end / rate;
   if (end <= start) return;
   const osc = audio.createOscillator(),
     gain = audio.createGain();
@@ -81,12 +82,32 @@ const scorePlay = $("score-play"),
   statusText = $("score-status");
 let timeline, session, marker;
 function markBar(index) {
-  marker?.setAttribute("data-playing", "false");
-  marker =
+  const next =
     mode === "Chords"
-      ? paper.children[0]?.children[index - pageStart]
-      : paper.children[Math.floor((index - pageStart) / columns)];
-  marker?.setAttribute("data-playing", "true");
+      ? paper.children[0]?.children[index]
+      : scoreRows.get(index)?.svg;
+  if (marker !== next) {
+    marker?.setAttribute("data-playing", "false");
+    marker = next;
+    marker?.setAttribute("data-playing", "true");
+  }
+  if (!session || !marker || !(session?.output || video?.state === PLAYING))
+    return;
+  const row =
+    mode === "Chords"
+      ? paper.children[0].children[index - (index % columns)]
+      : marker;
+  if (session.followed === row) return;
+  session.followed = row;
+  const { top, bottom } = row.getBoundingClientRect();
+  const inset = $("transport").getBoundingClientRect().bottom;
+  if (top < inset || bottom > window.innerHeight)
+    window.scrollBy({
+      top: top - inset - 6,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
 }
 function moveCursor() {
   const s = session;
@@ -124,16 +145,70 @@ function moveCursor() {
   s.line.setAttribute("x1", x - row.x);
   s.line.setAttribute("x2", x - row.x);
 }
+const speed = $("speed");
+speed.onchange = () => updatePlayback();
+function clockTime(seconds) {
+  const whole = Math.floor(seconds + 1e-7);
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
+function updateClock(now) {
+  const rate = video?.rate ?? session?.rate ?? Number(speed.value) / 100;
+  const tempo =
+    timeline.tempos.findLast((t) => t.time <= now) ?? timeline.tempos[0];
+  const position = video
+    ? "악보 " + clockTime(now) + " / " + clockTime(timeline.end)
+    : clockTime(now / rate) + " / " + clockTime(timeline.end / rate);
+  const text = `${Math.round(tempo.bpm * rate * 10) / 10} BPM · ${position}`;
+  if ($("clock").textContent !== text) $("clock").textContent = text;
+}
 function updatePlayback() {
-  const ready = active.score && !active.loading;
-  scorePlay.disabled = !ready || !!session?.pending;
-  scoreStop.disabled = !session;
-  scorePlay.textContent = session?.output ? "Ⅱ 일시정지" : "▶ 악보 재생";
-  statusText.textContent = session
-    ? `${session.bar + 1}마디 · ${session.output ? (session.rest ? "쉼표" : "재생 중") : "일시정지"}`
-    : ready
-      ? "합성 베이스 · 현재 페이지부터 첫 음 재생"
-      : "";
+  let ready = active?.score && !active.loading;
+  if (ready && !timeline) {
+    try {
+      timeline = scoreTimeline(active.score, active.track);
+    } catch (error) {
+      console.error(error);
+      ready = false;
+      $("error").textContent = "이 악보의 재생 시간을 계산할 수 없습니다.";
+    }
+  }
+  videoControls(ready);
+  speed.disabled = !!(session?.pending || session?.output);
+  if (ready)
+    updateClock(
+      session?.now ??
+        timeline.bars.find((b) => b.index === startBar)?.start ??
+        0,
+    );
+  else $("clock").textContent = "";
+  if (video) {
+    const playing = video.state === PLAYING || video.state === BUFFERING;
+    scorePlay.disabled = !ready || !video.ready;
+    scoreStop.disabled = !session && !playing && !video.starting;
+    scorePlay.textContent = playing ? "Ⅱ 일시정지" : "▶ 영상 재생";
+    statusText.textContent = session
+      ? session.bar +
+        1 +
+        "마디 · " +
+        (video.state === BUFFERING
+          ? "버퍼링"
+          : playing
+            ? session.rest
+              ? "쉼표"
+              : "영상 재생 중"
+            : "일시정지")
+      : `영상 · ${startBar + 1}마디부터`;
+  } else {
+    scorePlay.disabled = !ready || !!session?.pending;
+    scoreStop.disabled = !session;
+    scorePlay.textContent = session?.output ? "Ⅱ 일시정지" : "▶ 악보 재생";
+    statusText.textContent = session
+      ? `${session.bar + 1}마디 · ${session.output ? (session.rest ? "쉼표" : "재생 중") : "일시정지"}${session.output ? " · 속도 변경은 일시정지 후" : ""}`
+      : ready
+        ? `합성음 · ${startBar + 1}마디부터`
+        : "";
+  }
+  if (!session && ready && startBar) markBar(startBar);
   if (session) {
     markBar(session.bar);
     moveCursor();
@@ -147,7 +222,11 @@ function silence() {
   session.voices.clear();
 }
 function stopScore() {
-  if (session) silence();
+  if (video) pauseVideo();
+  clearSession();
+}
+function clearSession() {
+  if (session?.voices) silence();
   session?.line?.remove();
   session = null;
   marker?.setAttribute("data-playing", "false");
@@ -156,66 +235,81 @@ function stopScore() {
 }
 function schedule() {
   const s = session;
-  const now = audio.currentTime - s.origin;
+  const now = (audio.currentTime - s.origin) * s.rate;
   if (now >= timeline.end) return stopScore();
   while (
     s.next < timeline.notes.length &&
-    timeline.notes[s.next].start <= now + 0.15
+    timeline.notes[s.next].start <= now + 0.15 * s.rate
   ) {
     const note = timeline.notes[s.next++];
-    if (note.end > now) soundNote(s.output, note, s.origin);
+    if (note.end > now) soundNote(s.output, note, s.origin, s.rate);
   }
   syncPosition(s, now);
   s.timer = setTimeout(schedule, 30);
 }
 function syncPosition(s, now) {
   s.now = now;
-  while (timeline.bars[s.cursor + 1]?.start <= now) s.cursor++;
+  updateClock(now);
+  if (
+    now < timeline.bars[s.cursor].start ||
+    timeline.bars[s.cursor + 1]?.start <= now
+  ) {
+    let low = 0,
+      high = timeline.bars.length;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (timeline.bars[mid].start <= now) low = mid;
+      else high = mid;
+    }
+    s.cursor = low;
+  }
   const current = timeline.bars[s.cursor];
   const bar = current.index;
   if (s.bar !== bar || s.rest == null) {
     s.rest = current.rest;
-    s.bar = active.position = bar;
-    if (bar < pageStart || bar >= pageStart + columns * 3) render();
-    else updatePlayback();
+    s.bar = bar;
+    updatePlayback();
   } else moveCursor();
 }
 scorePlay.onclick = async () => {
+  if (video) return toggleVideoPlayback();
   if (session?.output) {
     session.offset = Math.max(
       session.offset,
-      audio.currentTime - session.origin,
+      (audio.currentTime - session.origin) * session.rate,
     );
+    if (session.offset >= timeline.end) return stopScore();
     silence();
+    session.rate = null;
     syncPosition(session, session.offset);
     updatePlayback();
     return;
   }
-  const s = (session ??= { bar: pageStart, voices: new Set() });
+  const s = (session ??= { bar: startBar, voices: new Set() });
+  s.rate = Number(speed.value) / 100;
   s.pending = true;
   updatePlayback();
   try {
     audio ??= new AudioContext();
     await audio.resume();
     if (session !== s) return;
-    if (!timeline) timeline = scoreTimeline(active.score, active.track);
+
     if (s.offset == null) {
-      const first = timeline.bars.findIndex((b) => b.index === pageStart);
+      const first = timeline.bars.findIndex((b) => b.index === startBar);
       const start = timeline.bars[first]?.start;
-      const note = timeline.notes.find((n) => n.end > start);
-      if (!note) {
+      if (start == null || !timeline.notes.length) {
         stopScore();
-        statusText.textContent = "이 페이지부터 재생할 음이 없습니다.";
+        statusText.textContent = "선택한 마디부터 재생할 음이 없습니다.";
         return;
       }
-      s.offset = Math.max(start, note.start);
+      s.offset = s.now = start;
       s.cursor = first;
     }
     s.next = timeline.notes.findIndex((n) => n.end > s.offset);
     if (s.next < 0) s.next = timeline.notes.length;
     s.output = audio.createGain();
     s.output.connect(audio.destination);
-    s.origin = audio.currentTime - s.offset;
+    s.origin = audio.currentTime - s.offset / s.rate;
     s.pending = false;
     updatePlayback();
     schedule();

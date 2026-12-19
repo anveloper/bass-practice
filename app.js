@@ -4,8 +4,17 @@ const paper = $("paper"),
 let active,
   mode = "ScoreTab",
   request = 0;
-const localNote =
-  "이 탭에서만 사용하며 새로고침하면 사라집니다. 파일은 업로드하지 않습니다.";
+function preferredTrack(score) {
+  const program = score.tracks.findIndex(
+    ({ playbackInfo: { program } }) => program >= 32 && program <= 39,
+  );
+  if (program >= 0) return program;
+  const named = score.tracks.findIndex(
+    ({ name }) =>
+      /bass|베이스/i.test(name) && !/bass\s*drum|베이스\s*드럼/i.test(name),
+  );
+  return Math.max(0, named);
+}
 
 function parse(data) {
   const loader = alphaTab.importer.ScoreLoader;
@@ -42,18 +51,15 @@ function chordNames(track, index) {
   return events.sort((a, b) => a.time - b.time).map((e) => e.name);
 }
 
-function drawChords(track, start, count, columns) {
-  const bars = Array.from(
-    { length: active.score.masterBars.length },
-    (_, i) => {
-      const events = chordNames(track, i);
-      return events.length
-        ? events
-        : active.track === 0
-          ? (active.chords?.[i] ?? [])
-          : [];
-    },
-  );
+function drawChords(track, count, columns) {
+  const bars = Array.from({ length: count }, (_, i) => {
+    const events = chordNames(track, i);
+    return events.length
+      ? events
+      : active.track === 0
+        ? (active.chords?.[i] ?? [])
+        : [];
+  });
   if (!bars.some((bar) => bar.length)) {
     paper.textContent =
       "이 트랙에 코드 정보가 없습니다. TAB 또는 오선을 선택하세요.";
@@ -62,18 +68,19 @@ function drawChords(track, start, count, columns) {
   const grid = document.createElement("div");
   grid.className = "chords";
   grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-  bars.slice(start, start + count).forEach((names, i) => {
+  bars.forEach((names, i) => {
     const cell = document.createElement("div"),
       number = document.createElement("small");
-    number.textContent = start + i + 1;
+    number.textContent = i + 1;
     cell.append(number, names.length ? names.join("  ") : "—");
+    cell.onclick = () => chooseBar(i);
     grid.append(cell);
   });
   paper.replaceChildren(grid);
 }
 
 const scoreRows = new Map();
-function drawScore(track, start, count, columns) {
+function drawScore(track, count, columns) {
   if (
     mode === "Tab" &&
     !track.staves.some((s) => s.showTablature && s.tuning.length)
@@ -91,7 +98,7 @@ function drawScore(track, start, count, columns) {
   Object.assign(settings.display, {
     barsPerRow: columns,
     barCountPerPartial: columns,
-    startBar: start + 1,
+    startBar: 1,
     barCount: count,
     staveProfile: alphaTab.StaveProfile[mode],
     padding: [9, 8],
@@ -146,6 +153,21 @@ function drawScore(track, start, count, columns) {
     const row = { svg, x: part.x, y: part.y, renderer };
     for (let i = part.firstMasterBarIndex; i <= part.lastMasterBarIndex; i++)
       scoreRows.set(i, row);
+    svg.onclick = (event) => {
+      const rect = svg.getBoundingClientRect();
+      const x =
+        part.x + ((event.clientX - rect.left) * part.width) / rect.width;
+      for (
+        let i = part.firstMasterBarIndex;
+        i <= part.lastMasterBarIndex;
+        i++
+      ) {
+        const bounds =
+          renderer.boundsLookup.findMasterBarByIndex(i)?.lineAlignedBounds;
+        if (bounds && x >= bounds.x && x <= bounds.x + bounds.w)
+          return chooseBar(i);
+      }
+    };
     rows.append(svg);
   });
   renderer.renderScore(active.score, [active.track]);
@@ -158,71 +180,76 @@ function drawScore(track, start, count, columns) {
   paper.replaceChildren(rows);
 }
 
-let pageStart, columns;
+let startBar = 0,
+  columns;
+function chooseBar(index) {
+  startBar = index;
+  stopScore();
+  markBar(index);
+}
 function render() {
   scoreRows.clear();
   const entry = active;
-  $("title").textContent = entry.title || entry.label;
-  $("detail").textContent = entry.local
-    ? localNote
+  $("title").textContent = entry.tab
+    ? `${entry.artist} — ${entry.label}`
+    : entry.title || entry.label;
+  $("detail").textContent = entry.tab
+    ? `영상 약 ${entry.duration} · 연습 포인트 — ${entry.hint}`
     : entry.hint || entry.artist || "";
-  $("open").hidden = !entry.local;
+  $("song").hidden = !entry.tab;
+  if (entry.tab) {
+    $("tab").href = entry.tab;
+    $("watch").href = "https://www.youtube.com/watch?v=" + entry.video;
+    $("publisher").hidden = !entry.publisher;
+    if (entry.publisher) $("publisher").href = entry.publisher;
+    else $("publisher").removeAttribute("href");
+    $("filename").textContent = entry.filename || "";
+  }
+  $("transport").hidden = !entry.score;
+  paper.hidden = !!entry.tab && !entry.score && !entry.loading;
   tracks.hidden = !(entry.score?.tracks.length > 1);
-  $("pager").hidden = !entry.score;
+
   $("modes").hidden = !entry.score;
   if (!entry.score) {
     updatePlayback();
     paper.textContent = entry.loading
       ? "악보 불러오는 중…"
-      : entry.local
-        ? "악보 열기에서 alphaTex, MusicXML 또는 Guitar Pro 파일을 선택하세요."
+      : entry.tab
+        ? ""
         : "악보를 열 수 없습니다. 연습곡을 다시 선택하세요.";
     return;
   }
   const total = entry.score.masterBars.length;
   columns = paper.clientWidth < 800 ? 2 : 4;
-  const size = columns * 3;
-  const start = Math.floor(entry.position / size) * size;
-  pageStart = start;
-  const count = Math.min(total - start, size);
-  $("prev").disabled = start === 0;
-  $("next").disabled = start + count === total;
-  $("range").textContent = `${start + 1}–${start + count}마디`;
-  $("page").textContent =
-    `${start / size + 1} / ${Math.ceil(total / size)} 페이지`;
-  $("prev").onclick = () => {
-    stopScore();
-    entry.position = start - size;
-    render();
-  };
-  $("next").onclick = () => {
-    stopScore();
-    entry.position = start + size;
-    render();
-  };
   for (const button of $("modes").children)
     button.setAttribute("aria-pressed", button.dataset.mode === mode);
   try {
     const track = entry.score.tracks[entry.track];
-    (mode === "Chords" ? drawChords : drawScore)(track, start, count, columns);
+    (mode === "Chords" ? drawChords : drawScore)(track, total, columns);
   } catch (error) {
     scoreRows.clear();
     console.error(error);
     paper.textContent =
-      "이 페이지를 표시하지 못했습니다. 다른 악보 보기를 선택하세요.";
+      "악보를 표시하지 못했습니다. 다른 악보 보기를 선택하세요.";
   }
   updatePlayback();
 }
 
 async function select(entry, file) {
   const token = ++request;
-  active = entry;
+  if (file && entry === active && video) resetMapping();
+  else closeVideo();
   stopScore();
+  startBar = 0;
+  window.scrollTo(0, 0);
+  active = entry;
   timeline = null;
   $("error").textContent = "";
   for (const button of $("library").children)
     button.setAttribute("aria-pressed", button.textContent === entry.label);
-  if (file || (!entry.score && !entry.local)) {
+  $("sample").setAttribute("aria-pressed", entry === sample);
+  entry.loading = false;
+  if (file || (!entry.score && !entry.tab)) {
     entry.loading = true;
     render();
     try {
@@ -244,11 +271,11 @@ async function select(entry, file) {
       const score = parse(data.alphaTex ?? data);
       Object.assign(entry, {
         score,
-        title: file?.name || data.title || entry.title || score.title,
-        artist: data.artist || score.artist,
+        filename: file?.name,
+        title: data.title || entry.title || score.title,
+        artist: entry.artist || data.artist || score.artist,
         chords: data.chords ?? entry.chords,
-        track: 0,
-        position: 0,
+        track: preferredTrack(score),
       });
     } catch (error) {
       if (token !== request) return;
@@ -256,7 +283,7 @@ async function select(entry, file) {
       $("error").textContent =
         "악보를 읽지 못했습니다. 파일 형식과 내용을 확인하세요.";
     } finally {
-      entry.loading = false;
+      if (token === request) entry.loading = false;
     }
   }
   tracks.replaceChildren(
@@ -269,21 +296,23 @@ async function select(entry, file) {
 }
 
 for (const entry of library) {
-  entry.local = !entry.src && !entry.alphaTex;
   const button = document.createElement("button");
   button.textContent = entry.label;
   button.onclick = () => select(entry);
   $("library").append(button);
 }
+$("sample").onclick = () => select(sample);
 $("open").onclick = () => picker.click();
 picker.onchange = () => {
   const file = picker.files[0];
-  if (file) select(active, file);
   picker.value = "";
+  if (file) return select(active, file);
 };
 tracks.onchange = () => {
+  if (video) resetMapping();
   stopScore();
   timeline = null;
+  startBar = 0;
   active.track = tracks.selectedIndex;
   render();
 };
@@ -292,19 +321,6 @@ for (const button of $("modes").children)
     mode = button.dataset.mode;
     render();
   };
-document.addEventListener("keydown", (event) => {
-  if (
-    event.altKey ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.target.matches("input,select")
-  )
-    return;
-  if (active.score && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
-    event.preventDefault();
-    $(event.key === "ArrowLeft" ? "prev" : "next").click();
-  }
-});
 select(library[0]);
 let width = paper.clientWidth;
 new ResizeObserver(() => {

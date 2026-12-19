@@ -5,12 +5,19 @@ const assert = require("node:assert/strict"),
 const read = (path) => fs.readFileSync(path.split("?")[0], "utf8");
 const html = read("index.html");
 class Element {
+  getBoundingClientRect() {
+    return this.rect ?? { top: 0, bottom: 0, left: 0, width: this.clientWidth };
+  }
+
   style = {};
   children = [];
   dataset = {};
   clientWidth = 1260;
   setAttribute(key, value) {
     this[key] = value;
+  }
+  removeAttribute(key) {
+    delete this[key];
   }
   append(...children) {
     for (const child of children) {
@@ -45,7 +52,9 @@ const nodes = Object.fromEntries(
 );
 for (const [, mode] of html.matchAll(/data-mode="(.*?)"/g))
   nodes.modes.append(Object.assign(new Element(), { dataset: { mode } }));
-const sounds = [];
+nodes.speed.value = "100";
+const sounds = [],
+  requests = [];
 class AudioNode {
   frequency = {};
   gain = {
@@ -92,9 +101,20 @@ const context = vm.createContext({
       Object.assign(new Element(), { localName }),
     createDocumentFragment: () =>
       Object.assign(new Element(), { fragment: true }),
-    addEventListener() {},
+    addEventListener(type, handler) {
+      this[type] = handler;
+    },
   },
-  window: { addEventListener() {} },
+  location: { origin: "http://127.0.0.1:8000" },
+  window: {
+    addEventListener() {},
+    scrollTo() {},
+    innerHeight: 800,
+    scrollBy(opts) {
+      this.scroll = opts;
+    },
+    matchMedia: () => ({ matches: true }),
+  },
   ResizeObserver: class {
     observe() {}
   },
@@ -110,19 +130,38 @@ const context = vm.createContext({
       };
     }
   },
-  fetch: async (path) => ({ ok: true, json: () => JSON.parse(read(path)) }),
+  fetch: async (path) => {
+    requests.push(path);
+    return { ok: true, json: () => JSON.parse(read(path)) };
+  },
   Uint8Array,
 });
 for (const [, path] of html.matchAll(/script defer src="(.*?)"/g)) {
   if (path.includes("vendor")) context.alphaTab = require(path);
   else vm.runInContext(read(path), context);
 }
-const { paper, library, modes, range, next, prev } = nodes;
+const { paper, library, modes } = nodes;
 const run = (code) => vm.runInContext(code, context);
 (async () => {
-  assert.equal(library.children.length, 4);
-  assert.equal(paper.children.length, 3);
-  assert.equal(range.textContent, "1–12마디");
+  assert.deepEqual(
+    library.children.map((button) => button.textContent),
+    ["크로매틱", "Maria También (Live on KEXP)", "Dean Town", "Hysteria"],
+  );
+  for (const asset of [
+    "style.css",
+    "library.js",
+    "playback.js",
+    "video.js",
+    "app.js",
+  ])
+    assert.ok(html.includes(`./${asset}?v=`));
+  for (const id of ["tab", "publisher"])
+    assert.ok(
+      html.includes(`<a id="${id}" target="_blank" rel="noopener noreferrer"`),
+    );
+  assert.match(html, /value="100" selected/);
+  assert.equal(paper.children.length, 6);
+  assert.ok(!nodes.pager);
   const play = nodes["score-play"],
     stop = nodes["score-stop"];
   await play.click();
@@ -175,26 +214,161 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(cursor.x1, beatX(4, 0));
   paper.clientWidth = 1260;
   run("render()");
+  const target = paper.children[3];
+  target.rect = { top: 900, bottom: 1050 };
   run("audio.currentTime = 24.1");
   scheduled();
-  assert.equal(range.textContent, "13–24마디");
-  assert.equal(paper.children[0]["data-playing"], "true");
-  assert.equal(cursor.parentNode, paper.children[0]);
-  prev.click();
+  assert.equal(target["data-playing"], "true");
+  assert.equal(cursor.parentNode, target);
+  assert.equal(context.window.scroll.behavior, "instant");
+  context.window.scroll = null;
+  scheduled();
+  assert.equal(context.window.scroll, null);
+  stop.click();
   assert.equal(cursor.parentNode, null);
   assert.equal(scheduled, null);
   paper.clientWidth = 354;
+  for (const [i, id] of ["s638410", "s450334", "s11430t4"].entries()) {
+    await library.children[i + 1].click();
+    assert.ok(nodes.tab.href.startsWith("https://www.songsterr.com/a/wsa/"));
+    assert.ok(nodes.tab.href.endsWith(id));
+    assert.ok(
+      nodes.detail.textContent.includes(
+        ["3분 14초", "3분 33초", "3분 47초"][i],
+      ),
+    );
+    assert.ok(nodes.transport.hidden && paper.hidden);
+    assert.equal(nodes.publisher.hidden, i === 0);
+    assert.equal(
+      nodes.publisher.href,
+      [
+        undefined,
+        "https://www.basslinepublishing.com/video-course/vulfpeck-dean-town/",
+        "https://www.guitar-pro.com/tabs/t/3362-hysteria",
+      ][i],
+    );
+    assert.equal(
+      nodes.watch.href,
+      "https://www.youtube.com/watch?v=" +
+        ["fcaWN3ZJnhs", "le0BLAEO93g", "3dm_5qWWDV8"][i],
+    );
+    assert.equal(nodes.player.childElementCount, 0);
+    assert.ok(play.disabled && !nodes.song.hidden);
+  }
+  assert.deepEqual(requests, []);
+  await library.children[2].click();
+  let player;
+  const toggle = nodes["video-toggle"];
+  const scriptHead = (context.document.head = new Element());
+  const loading = toggle.click();
+  assert.equal(
+    scriptHead.children[0].src,
+    "https://www.youtube.com/iframe_api",
+  );
+  scriptHead.children[0].onerror();
+  await loading;
+  assert.equal(nodes["video-panel"].hidden, true);
+  const retry = toggle.click();
+  await toggle.click();
+  context.window.YT = {
+    Player: class {
+      time = 0;
+      state = -1;
+      rate = 1;
+      seeks = [];
+      constructor(frame, { events }) {
+        player = this;
+        this.events = events;
+        assert.equal(frame.referrerPolicy, "strict-origin-when-cross-origin");
+        assert.match(
+          frame.src,
+          /enablejsapi=1&playsinline=1&origin=http%3A%2F%2F127.0.0.1/,
+        );
+      }
+      ready() {
+        this.events.onReady({ target: this });
+      }
+      change(data) {
+        this.state = data;
+        this.events.onStateChange({ data });
+      }
+      getCurrentTime() {
+        return this.time;
+      }
+      getPlayerState() {
+        return this.state;
+      }
+      getAvailablePlaybackRates() {
+        return [0.5, 1, 1.5];
+      }
+      getPlaybackRate() {
+        return this.rate;
+      }
+      setPlaybackRate(rate) {
+        this.requested = rate;
+      }
+      seekTo(time) {
+        this.seeks.push(time);
+        this.time = time;
+      }
+      playVideo() {
+        this.change(1);
+      }
+      pauseVideo() {
+        this.change(2);
+      }
+      destroy() {
+        this.destroyed = true;
+      }
+    },
+  };
+  context.window.onYouTubeIframeAPIReady();
+  await retry;
+  assert.equal(player, undefined);
+  await toggle.click();
+  player.ready();
+  player.playVideo();
+  assert.match(nodes["video-message"].textContent, /영상만/);
+  assert.equal(run("session"), null);
+  assert.equal(scheduled, null);
+  await run('select(active,{name:"local.atex",text:async()=>exercise})');
+  assert.ok(!player.destroyed);
+  assert.equal(player.state, 2);
+  assert.equal(nodes.alignment.hidden, false);
+  assert.equal(run("session"), null);
+  player.time = 2.5;
+  player.playVideo();
+  assert.equal(run("session.bar"), 1);
+  const stale = player;
   await library.children[1].click();
+  assert.equal(nodes.publisher.href, undefined);
+  assert.ok(stale.destroyed);
+  for (const data of [100, 101, 150, 153]) {
+    await toggle.click();
+    stale.events.onError({ data: 150 });
+    assert.ok(!nodes["video-panel"].hidden);
+    player.events.onError({ data });
+    assert.ok(player.destroyed);
+    assert.ok(nodes["video-message"].textContent.includes(String(data)));
+    assert.ok(nodes.watch.href.endsWith("fcaWN3ZJnhs"));
+  }
+
+  await nodes.sample.click();
+  const before = sounds.length;
   await play.click();
-  assert.equal(range.textContent, "7–12마디");
-  assert.match(nodes["score-status"].textContent, /7마디/);
-  assert.ok(Math.abs(sounds.at(-1).frequency.value - 82.41) < 0.01);
-  assert.ok(Math.abs(sounds.at(-1).endTime - 24.1 - 60 / 128 / 4) < 1e-6);
-  const pickup = paper.children[0].children[0];
-  assert.equal(pickup.x1, beatX(6, 2));
-  run("audio.currentTime = 24.4");
+  assert.equal(run("session.bar"), 0);
+  assert.equal(sounds.length, before);
+  assert.match(nodes["score-status"].textContent, /1마디 · 쉼표/);
+  run("audio.currentTime = session.origin + 6*4*60/128");
   scheduled();
-  assert.ok(pickup.x1 > beatX(7, 0));
+  assert.equal(run("session.bar"), 6);
+  assert.equal(sounds.length, before);
+  run("audio.currentTime = session.origin + 7*4*60/128 - 0.12");
+  scheduled();
+  assert.ok(Math.abs(sounds.at(-1).frequency.value - 82.41) < 0.01);
+  assert.ok(Math.abs(sounds.at(-1).endTime - 24.1 - (7 * 4 * 60) / 128) < 1e-6);
+  run("audio.currentTime = session.origin + 13.2");
+  scheduled();
   assert.match(nodes["score-status"].textContent, /8마디 · 쉼표/);
   await library.children.at(-1).click();
   assert.equal(scheduled, null);
@@ -203,7 +377,7 @@ const run = (code) => vm.runInContext(code, context);
 \track "Bass" \tuning (G2 D2 A1 E1)
 0.4.4 r.4 (1.3 2.2).2 | \tempo 60 1.4.1
 \track "Other" 1.1.1`;
-  await run('select({local:true},{name:"tracks.atex",text:async()=>fixture})');
+  await run('select(library[1],{name:"tracks.atex",text:async()=>fixture})');
   await play.click();
   assert.deepEqual(
     JSON.parse(
@@ -237,64 +411,57 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(run("timeline.notes[0].key"), 65);
   stop.click();
   assert.equal(scheduled, null);
-  let pages = 0,
-    maxHeight = 0;
-  for (const [index, total] of [
-    [0, 24],
-    [1, 108],
+  function checkRows(total, columns) {
+    assert.equal(paper.children.length, Math.ceil(total / columns));
+    assert.equal(run("scoreRows.size"), total);
+    if (columns === 4) {
+      for (let i = 0; i < paper.children.length; i += 3) {
+        const height = paper.children.slice(i, i + 3).reduce((sum, svg) => {
+          const [, , w, h] = svg.viewBox.split(" ").map(Number);
+          return sum + (h * paper.clientWidth) / w;
+        }, 0);
+        assert.ok(height < 550);
+      }
+    }
+    for (const [j, svg] of paper.children.entries()) {
+      const start = j * columns;
+      assert.equal(
+        svg["aria-label"],
+        `${start + 1}–${Math.min(total, start + columns)}마디`,
+      );
+      assert.equal(svg.xml.includes("&#57442;"), run('mode!=="Tab"'));
+      assert.ok(!svg.xml.includes("NaN"));
+    }
+  }
+  for (const [button, total] of [
+    [library.children[0], 24],
+    [nodes.sample, 108],
   ]) {
-    await library.children[index].click();
-    for (const [width, size] of [
-      [1260, 12],
-      [354, 6],
+    await button.click();
+    for (const [width, columns] of [
+      [1260, 4],
+      [354, 2],
     ]) {
       paper.clientWidth = width;
-      run("active.position=0;render()");
-      assert.ok(prev.disabled);
-      for (let i = 0; i < total; i += size) {
-        for (const button of modes.children.slice(0, 3)) {
-          button.click();
-          assert.equal(range.textContent, `${i + 1}–${i + size}마디`);
-          assert.equal(paper.children.length, 3);
-          let height = 0;
-          for (const [j, svg] of paper.children.entries()) {
-            const start = i + (j * size) / 3;
-            assert.equal(
-              svg["aria-label"],
-              `${start + 1}–${start + size / 3}마디`,
-            );
-            const [, , w, h] = svg.viewBox.split(" ").map(Number);
-            height += (h * width) / w;
-            assert.equal(
-              svg.xml.includes("&#57442;"),
-              button.dataset.mode !== "Tab",
-            );
-            assert.ok(!svg.xml.includes("NaN"));
-          }
-          if (size === 12) maxHeight = Math.max(height, maxHeight);
-          pages++;
-        }
-        if (i + size < total) next.click();
+      for (const mode of modes.children.slice(0, 3)) {
+        mode.click();
+        checkRows(total, columns);
       }
-      assert.ok(next.disabled);
       modes.children[3].click();
       assert.match(paper.textContent, /코드 정보가 없습니다/);
-      prev.click();
-      assert.equal(run("active.position"), total - 2 * size);
     }
   }
   await library.children.at(-1).click();
-  assert.ok(nodes.pager.hidden);
+
   await run(
     'select(active,{name:"test.atex",text:async()=>exercise.split(" | ").slice(0,7).join(" | ")})',
   );
   modes.children[2].click();
-  next.click();
-  assert.equal(paper.children.length, 1);
-  assert.equal(range.textContent, "7–7마디");
+  checkRows(7, 2);
   run('active.chords=[[],[],[],[],[],[],["Dm","G7"]]');
   modes.children[3].click();
-  assert.equal(paper.children[0].children[0].children[1], "Dm  G7");
+  assert.equal(paper.children[0].children.length, 7);
+  assert.equal(paper.children[0].children[6].children[1], "Dm  G7");
   await play.click();
   assert.equal(paper.children[0].children[0]["data-playing"], "true");
   stop.click();
@@ -321,6 +488,191 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(paper.children[0].children[0].children[1], "Dm");
   modes.children[1].click();
   assert.equal(paper.children.length, 1);
-  assert.ok(maxHeight < 550);
-  console.log({ pages, maxHeight });
+  // Original 96-bar exercise. Four repeated bars give 50 bars at each tempo.
+  const backing = Array.from({ length: 96 }, (_, i) => {
+    const directive = { 0: "\\ro", 3: "\\rc 2", 46: "\\tempo 100" }[i] || "";
+    return directive + " 0.1.1";
+  });
+  const low = backing.map((_, i) =>
+    i === 0 || i === 12
+      ? "r.1"
+      : Array.from(
+          { length: 8 },
+          (_, j) => `${(i + j) % 5}.${4 - (j % 3)}.8`,
+        ).join(" "),
+  );
+  context.band = String.raw`\tempo 120
+    \track "Guitar" { instrument 25 } ${backing.join(" | ")}
+    \track "Low" { instrument 35 } \tuning (G2 D2 A1 E1) ${low.join(" | ")}`;
+  paper.clientWidth = 1260;
+  await library.children[2].click();
+  nodes.file.files = [{ name: "band.atex", text: async () => context.band }];
+  await nodes.file.onchange();
+  assert.equal(nodes.tracks.selectedIndex, 1);
+  assert.equal(run("timeline.bars.length"), 100);
+  assert.equal(run("timeline.notes.length"), 97 * 8);
+  assert.equal(nodes.clock.textContent, "120 BPM · 0:00 / 3:40");
+  function setSpeed(value) {
+    assert.ok(!nodes.speed.disabled);
+    nodes.speed.value = String(value);
+    nodes.speed.onchange();
+  }
+  checkRows(96, 4);
+  paper.clientWidth = 354;
+  run("render()");
+  checkRows(96, 2);
+  paper.clientWidth = 1260;
+  run("render()");
+  checkRows(96, 4);
+  setSpeed(50);
+  run("chooseBar(12)");
+  assert.equal(nodes.clock.textContent, "60 BPM · 1:04 / 7:20");
+  const count = sounds.length;
+  run("audio.currentTime=100");
+  await play.click();
+  assert.ok(nodes.speed.disabled);
+  assert.equal(sounds.length, count);
+  assert.equal(run("session.offset"), 32);
+  run("audio.currentTime=103.9");
+  scheduled();
+  assert.equal(sounds.at(-1).startTime, 104);
+  assert.equal(sounds.at(-1).endTime, 104.5);
+  run("audio.currentTime=104.25");
+  await play.click();
+  const saved = run("session.line.x1");
+  setSpeed(125);
+  await play.click();
+  assert.ok(Math.abs(saved - run("session.line.x1")) < 1e-6);
+  assert.ok(Math.abs(sounds.at(-2).endTime - 104.35) < 1e-6);
+  run("audio.currentTime=session.origin+80.01");
+  scheduled();
+  assert.equal(nodes.clock.textContent, "125 BPM · 1:20 / 2:56");
+  assert.ok(run("session.bar >=36 && session.bar <48"));
+  assert.ok(
+    Math.abs(sounds.at(-1).endTime - run("session.origin") - 80.24) < 1e-6,
+  );
+  run("audio.currentTime=session.origin+176.01");
+  scheduled();
+  assert.equal(scheduled, null);
+  assert.ok(stop.disabled);
+  setSpeed(100);
+
+  // The first bass note follows a full bar of rest. Repeats shift later measures.
+  run("chooseBar(0)");
+  await play.click();
+  const local = run("session");
+  await toggle.click();
+  assert.equal(local.output, null);
+  const soundCount = sounds.length;
+  player.ready();
+  assert.match(nodes.calibration.textContent, /미보정/);
+  player.time = 5.25;
+  player.playVideo();
+  nodes.tap.click();
+  assert.equal(run("video.offset"), 3.25);
+  assert.equal(run("session.now"), 2);
+  assert.equal(run("session.line.x1"), beatX(1, 0));
+  nodes.earlier.click();
+  assert.equal(run("video.offset"), 3.15);
+  nodes.later.click();
+  nodes.offset.valueAsNumber = -1;
+  nodes.offset.onchange();
+  assert.equal(run("session.now"), 6.25);
+  nodes.tap.click();
+  player.time = 104.25;
+  scheduled();
+  assert.ok(run("session.bar >=36 && session.bar <48"));
+  nodes["video-rate"].value = "0.5";
+  nodes["video-rate"].onchange();
+  assert.equal(player.requested, 0.5);
+  assert.match(nodes.clock.textContent, /^100 BPM/);
+  player.rate = 0.5;
+  player.events.onPlaybackRateChange();
+  assert.match(nodes.clock.textContent, /^50 BPM/);
+  player.change(3);
+  player.time = 6.25;
+  assert.equal(scheduled, null);
+  assert.equal(run("session.now"), 101);
+  player.playVideo();
+  assert.equal(run("session.now"), 3);
+  assert.equal(run("session.bar"), 1);
+  assert.match(nodes.clock.textContent, /^60 BPM/);
+  await play.click();
+  assert.equal(player.state, 2);
+  player.time = 12.25;
+  scheduled();
+  assert.equal(run("session.now"), 9);
+  await play.click();
+  assert.deepEqual(player.seeks, []);
+  const row = paper.children[3];
+  const bounds = run(
+    "scoreRows.get(12).renderer.boundsLookup.findMasterBarByIndex(12).lineAlignedBounds",
+  );
+  row.onclick({
+    clientX:
+      ((bounds.x + bounds.w / 2) * row.clientWidth) /
+      Number(row.viewBox.split(" ")[2]),
+  });
+  assert.equal(player.state, 2);
+  assert.equal(scheduled, null);
+  await play.click();
+  assert.deepEqual(player.seeks, [35.25]);
+  assert.equal(run("session.bar"), 12);
+  player.change(0);
+  assert.equal(run("session"), null);
+  assert.equal(scheduled, null);
+  player.events.onAutoplayBlocked();
+  assert.match(nodes["video-message"].textContent, /차단/);
+  player.playVideo();
+  nodes.tracks.selectedIndex = 0;
+  nodes.tracks.onchange();
+  assert.equal(player.state, 2);
+  assert.equal(scheduled, null);
+  assert.equal(run("video.offset"), 0);
+  assert.equal(sounds.length, soundCount);
+  await toggle.click();
+  assert.ok(player.destroyed);
+  assert.equal(nodes["local-speed"].hidden, false);
+  assert.equal(scheduled, null);
+
+  // A held note overlaps three shorter attacks. Resume inside both voices.
+  context.poly = String.raw`\tempo 120 \track "Lead" 1.1.1
+  \track "Electric Bass" \tuning (G2 D2 A1 E1)
+  \voice 0.4.1 \voice 1.3.4 2.3.4 3.3.4 4.3.4`;
+  await run('select(active,{name:"voices.atex",text:async()=>poly})');
+  assert.equal(nodes.tracks.selectedIndex, 1);
+  await play.click();
+  run("audio.currentTime=session.origin+1.25");
+  await play.click();
+  const polyCount = sounds.length;
+  await play.click();
+  assert.equal(sounds.length, polyCount + 2);
+  assert.deepEqual(
+    sounds
+      .slice(-2)
+      .map((n) => n.endTime - run("session.origin"))
+      .sort(),
+    [1.5, 2],
+  );
+  stop.click();
+  const pending = play.click();
+  stop.click();
+  await pending;
+  assert.equal(scheduled, null);
+  assert.equal(run("session"), null);
+  for (const [i, filename] of [
+    "tracks.atex",
+    "voices.atex",
+    "test.musicxml",
+  ].entries()) {
+    await library.children[i + 1].click();
+    assert.equal(nodes.filename.textContent, filename);
+    assert.ok(!nodes.transport.hidden && !paper.hidden);
+    assert.ok(
+      nodes.title.textContent.includes(library.children[i + 1].textContent),
+    );
+  }
+  assert.deepEqual(requests, ["./scores/its-a-vibe.json"]);
+
+  console.log("Continuous score and playback tests passed");
 })();
