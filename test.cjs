@@ -154,7 +154,7 @@ const run = (code) => vm.runInContext(code, context);
     "video.js",
     "app.js",
   ])
-    assert.ok(html.includes(`./${asset}?v=`));
+    assert.ok(html.includes(`./${asset}?v=measure-2`));
   for (const id of ["tab", "publisher"])
     assert.ok(
       html.includes(`<a id="${id}" target="_blank" rel="noopener noreferrer"`),
@@ -162,6 +162,29 @@ const run = (code) => vm.runInContext(code, context);
   assert.match(html, /value="100" selected/);
   assert.equal(paper.children.length, 6);
   assert.ok(!nodes.pager);
+  assert.doesNotMatch(html, /내 악보 열기/);
+  assert.match(
+    html,
+    /<details id="lesson" hidden>\s*<summary>개인 레슨 파일 \(선택\)<\/summary>/,
+  );
+  assert.ok(
+    html.indexOf("전체 베이스 악보 열기") < html.indexOf('id="video-toggle"'),
+  );
+  const jumpTo = (value) => {
+    nodes.bar.value = String(value);
+    nodes.navigation.onsubmit({ preventDefault() {} });
+  };
+  assert.equal(nodes.position.textContent, "1 / 24");
+  nodes.next.click();
+  assert.equal(nodes.position.textContent, "5 / 24");
+  nodes.previous.click();
+  assert.equal(run("startBar"), 0);
+  jumpTo(24);
+  assert.ok(nodes.next.disabled);
+  jumpTo(25);
+  assert.equal(run("startBar"), 23);
+  nodes.first.click();
+  assert.equal(run("startBar"), 0);
   const play = nodes["score-play"],
     stop = nodes["score-stop"];
   await play.click();
@@ -218,18 +241,28 @@ const run = (code) => vm.runInContext(code, context);
   target.rect = { top: 900, bottom: 1050 };
   run("audio.currentTime = 24.1");
   scheduled();
+  assert.equal(nodes.position.textContent, "13 / 24");
   assert.equal(target["data-playing"], "true");
   assert.equal(cursor.parentNode, target);
   assert.equal(context.window.scroll.behavior, "instant");
   context.window.scroll = null;
   scheduled();
   assert.equal(context.window.scroll, null);
+  jumpTo(19);
+  assert.equal(run("session"), null);
+  assert.equal(run("startBar"), 18);
+  assert.equal(nodes.position.textContent, "19 / 24");
+  nodes.first.click();
   stop.click();
   assert.equal(cursor.parentNode, null);
   assert.equal(scheduled, null);
   paper.clientWidth = 354;
   for (const [i, id] of ["s638410", "s450334", "s11430t4"].entries()) {
     await library.children[i + 1].click();
+    assert.equal(nodes.lesson.open, false);
+    assert.equal(nodes["print-score"].hidden, i === 0);
+    assert.ok(nodes.alignment.hidden && nodes.modes.hidden);
+    assert.equal(run("active.score"), undefined);
     assert.ok(nodes.tab.href.startsWith("https://www.songsterr.com/a/wsa/"));
     assert.ok(nodes.tab.href.endsWith(id));
     assert.ok(
@@ -354,6 +387,9 @@ const run = (code) => vm.runInContext(code, context);
   }
 
   await nodes.sample.click();
+  assert.equal(nodes.position.textContent, "1 / 108");
+  assert.ok(!nodes.transport.hidden && !paper.hidden && nodes.song.hidden);
+  nodes.bar.value = "87";
   const before = sounds.length;
   await play.click();
   assert.equal(run("session.bar"), 0);
@@ -362,6 +398,8 @@ const run = (code) => vm.runInContext(code, context);
   run("audio.currentTime = session.origin + 6*4*60/128");
   scheduled();
   assert.equal(run("session.bar"), 6);
+  assert.equal(nodes.bar.value, "87");
+  assert.equal(nodes.position.textContent, "7 / 108");
   assert.equal(sounds.length, before);
   run("audio.currentTime = session.origin + 7*4*60/128 - 0.12");
   scheduled();
@@ -439,6 +477,8 @@ const run = (code) => vm.runInContext(code, context);
   ]) {
     await button.click();
     for (const [width, columns] of [
+      [1440, 4],
+      [390, 2],
       [1260, 4],
       [354, 2],
     ]) {

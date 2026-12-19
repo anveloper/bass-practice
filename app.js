@@ -182,10 +182,40 @@ function drawScore(track, count, columns) {
 
 let startBar = 0,
   columns;
+const jump = $("bar");
+function updateNavigation() {
+  const total = active?.score?.masterBars.length;
+  if (!total) return;
+  const current = session?.bar ?? startBar;
+  jump.max = total;
+  $("position").textContent = `${current + 1} / ${total}`;
+  $("first").disabled = current === 0;
+  $("previous").disabled = current < columns;
+  $("next").disabled = current - (current % columns) + columns >= total;
+}
+function shiftSystem(delta) {
+  const current = session?.bar ?? startBar;
+  chooseBar(current - (current % columns) + delta * columns);
+}
+$("previous").onclick = () => shiftSystem(-1);
+$("next").onclick = () => shiftSystem(1);
+$("first").onclick = () => chooseBar(0);
+$("navigation").onsubmit = (event) => {
+  event.preventDefault();
+  chooseBar(Number(jump.value) - 1);
+};
 function chooseBar(index) {
+  if (
+    !active.score ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= active.score.masterBars.length
+  )
+    return;
+  jump.value = "";
   startBar = index;
   stopScore();
-  markBar(index);
+  markBar(index, true);
 }
 function render() {
   scoreRows.clear();
@@ -196,8 +226,16 @@ function render() {
   $("detail").textContent = entry.tab
     ? `영상 약 ${entry.duration} · 연습 포인트 — ${entry.hint}`
     : entry.hint || entry.artist || "";
+  $("info").hidden = !!entry.tab;
   $("song").hidden = !entry.tab;
+  $("lesson").hidden = !entry.tab;
   if (entry.tab) {
+    $("duration").textContent =
+      `${entry.artist} · ${entry.label} · ${entry.duration}`;
+    $("edition").hidden = !(entry.publisher || entry.printScore);
+    $("print-score").hidden = !entry.printScore;
+    if (entry.printScore) $("print-score").href = entry.printScore;
+    else $("print-score").removeAttribute("href");
     $("tab").href = entry.tab;
     $("watch").href = "https://www.youtube.com/watch?v=" + entry.video;
     $("publisher").hidden = !entry.publisher;
@@ -241,6 +279,12 @@ async function select(entry, file) {
   else closeVideo();
   stopScore();
   startBar = 0;
+  jump.value = "";
+  if (!file) {
+    $("lesson").open = false;
+    $("edition").open = false;
+    if (!entry.tab && mode === "Chords") mode = "ScoreTab";
+  }
   window.scrollTo(0, 0);
   active = entry;
   timeline = null;

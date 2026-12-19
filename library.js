@@ -34,6 +34,8 @@ const library = [
     artist: "Vulfpeck",
     video: "le0BLAEO93g",
     duration: "3분 33초",
+    printScore:
+      "https://freebasstranscriptions.com/transcriptions/vulfpeck-dean-town/",
     hint: "Joe Dart의 16분음표, 반음계 연결과 빠른 현 이동",
     tab: "https://www.songsterr.com/a/wsa/vulfpeck-dean-town-bass-tab-s450334",
     publisher:
@@ -44,6 +46,7 @@ const library = [
     label: "Hysteria",
     artist: "Muse",
     duration: "3분 47초",
+    printScore: "https://www.liamgaughan.com/hysteria.pdf",
     hint: "현을 바꾸면서 연속 16분음표를 고르게 연주하기",
     tab: "https://www.songsterr.com/a/wsa/muse-hysteria-bass-tab-s11430t4",
     publisher: "https://www.guitar-pro.com/tabs/t/3362-hysteria",

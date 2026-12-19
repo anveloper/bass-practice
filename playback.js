@@ -81,7 +81,7 @@ const scorePlay = $("score-play"),
   scoreStop = $("score-stop"),
   statusText = $("score-status");
 let timeline, session, marker;
-function markBar(index) {
+function markBar(index, manual = false) {
   const next =
     mode === "Chords"
       ? paper.children[0]?.children[index]
@@ -91,22 +91,26 @@ function markBar(index) {
     marker = next;
     marker?.setAttribute("data-playing", "true");
   }
-  if (!session || !marker || !(session?.output || video?.state === PLAYING))
+  if (
+    !marker ||
+    (!manual && (!session || !(session.output || video?.state === PLAYING)))
+  )
     return;
   const row =
     mode === "Chords"
       ? paper.children[0].children[index - (index % columns)]
       : marker;
-  if (session.followed === row) return;
-  session.followed = row;
+  if (!manual && session.followed === row) return;
+  if (!manual) session.followed = row;
   const { top, bottom } = row.getBoundingClientRect();
   const inset = $("transport").getBoundingClientRect().bottom;
   if (top < inset || bottom > window.innerHeight)
     window.scrollBy({
       top: top - inset - 6,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
+      behavior:
+        manual || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
     });
 }
 function moveCursor() {
@@ -162,6 +166,7 @@ function updateClock(now) {
   if ($("clock").textContent !== text) $("clock").textContent = text;
 }
 function updatePlayback() {
+  updateNavigation();
   let ready = active?.score && !active.loading;
   if (ready && !timeline) {
     try {

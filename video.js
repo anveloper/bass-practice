@@ -47,7 +47,7 @@ function videoControls(ready) {
       ? "YouTube 연결 중…"
       : ready
         ? "영상 소리만 재생합니다. 편곡이나 템포가 다르면 위치가 어긋날 수 있습니다."
-        : "영상만 재생합니다. 내 악보를 열면 커서를 연결할 수 있습니다.");
+        : "공식 영상만 재생합니다.");
 }
 
 function resetMapping() {
@@ -68,7 +68,7 @@ function closeVideo(message = "") {
   }
   $("video-panel").hidden = true;
   videoToggle.setAttribute("aria-expanded", false);
-  videoToggle.textContent = message ? "영상 다시 열기" : "YouTube 영상 열기";
+  videoToggle.textContent = message ? "영상 다시 열기" : "공식 영상 보기";
   $("video-message").textContent = message;
 }
 
