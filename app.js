@@ -293,7 +293,7 @@ async function select(entry, file) {
     button.setAttribute("aria-pressed", button.textContent === entry.label);
   $("sample").setAttribute("aria-pressed", entry === sample);
   entry.loading = false;
-  if (file || (!entry.score && !entry.tab)) {
+  if (file || (!entry.score && (entry.src || !entry.tab))) {
     entry.loading = true;
     render();
     try {

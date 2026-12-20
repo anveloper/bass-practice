@@ -132,7 +132,11 @@ const context = vm.createContext({
   },
   fetch: async (path) => {
     requests.push(path);
-    return { ok: true, json: () => JSON.parse(read(path)) };
+    return {
+      ok: true,
+      json: () => JSON.parse(read(path)),
+      text: async () => read(path),
+    };
   },
   Uint8Array,
 });
@@ -261,8 +265,9 @@ const run = (code) => vm.runInContext(code, context);
     await library.children[i + 1].click();
     assert.equal(nodes.lesson.open, false);
     assert.equal(nodes["print-score"].hidden, i === 0);
-    assert.ok(nodes.alignment.hidden && nodes.modes.hidden);
-    assert.equal(run("active.score"), undefined);
+    assert.ok(nodes.alignment.hidden && !nodes.modes.hidden);
+    assert.equal(run("active.score.masterBars.length"), [83, 97, 87][i]);
+    assert.equal(run("active.score.tempo"), [105, 110, 93][i]);
     assert.ok(nodes.tab.href.startsWith("https://www.songsterr.com/a/wsa/"));
     assert.ok(nodes.tab.href.endsWith(id));
     assert.ok(
@@ -270,7 +275,7 @@ const run = (code) => vm.runInContext(code, context);
         ["3분 14초", "3분 33초", "3분 47초"][i],
       ),
     );
-    assert.ok(nodes.transport.hidden && paper.hidden);
+    assert.ok(!nodes.transport.hidden && !paper.hidden);
     assert.equal(nodes.publisher.hidden, i === 0);
     assert.equal(
       nodes.publisher.href,
@@ -286,9 +291,17 @@ const run = (code) => vm.runInContext(code, context);
         ["fcaWN3ZJnhs", "le0BLAEO93g", "3dm_5qWWDV8"][i],
     );
     assert.equal(nodes.player.childElementCount, 0);
-    assert.ok(play.disabled && !nodes.song.hidden);
+    assert.ok(!play.disabled && !nodes.song.hidden);
   }
-  assert.deepEqual(requests, []);
+  assert.deepEqual(
+    requests,
+    ["maria-tambien", "dean-town", "hysteria"].map(
+      (name) => `./scores/${name}-beginner.alphatex`,
+    ),
+  );
+  requests.length = 0;
+  // The video-only path: what a song shows when its arrangement is unavailable.
+  run("delete library[2].src; delete library[2].score");
   await library.children[2].click();
   let player;
   const toggle = nodes["video-toggle"];
@@ -410,7 +423,8 @@ const run = (code) => vm.runInContext(code, context);
   assert.match(nodes["score-status"].textContent, /8마디 · 쉼표/);
   await library.children.at(-1).click();
   assert.equal(scheduled, null);
-  assert.ok(play.disabled);
+  assert.equal(run("session"), null);
+  assert.ok(!play.disabled);
   context.fixture = String.raw`\tempo 120
 \track "Bass" \tuning (G2 D2 A1 E1)
 0.4.4 r.4 (1.3 2.2).2 | \tempo 60 1.4.1

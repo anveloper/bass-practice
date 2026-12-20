@@ -26,7 +26,8 @@ const library = [
     artist: "Khruangbin",
     video: "fcaWN3ZJnhs",
     duration: "3분 14초",
-    hint: "Laura Lee의 반복되는 펑크 그루브와 쉼표",
+    hint: "초보 편곡 · 8분음표 검지·중지 교차, Bm–A–F#m7–Em 반음 연결",
+    src: "./scores/maria-tambien-beginner.alphatex",
     tab: "https://www.songsterr.com/a/wsa/khruangbin-maria-tambien-live-on-kexp-bass-tab-s638410",
   },
   {
@@ -36,7 +37,8 @@ const library = [
     duration: "3분 33초",
     printScore:
       "https://freebasstranscriptions.com/transcriptions/vulfpeck-dean-town/",
-    hint: "Joe Dart의 16분음표, 반음계 연결과 빠른 현 이동",
+    hint: "초보 편곡 · 8분음표 검지·중지 교차, 2마디 코드 사이 반음 연결",
+    src: "./scores/dean-town-beginner.alphatex",
     tab: "https://www.songsterr.com/a/wsa/vulfpeck-dean-town-bass-tab-s450334",
     publisher:
       "https://www.basslinepublishing.com/video-course/vulfpeck-dean-town/",
@@ -47,7 +49,8 @@ const library = [
     artist: "Muse",
     duration: "3분 47초",
     printScore: "https://www.liamgaughan.com/hysteria.pdf",
-    hint: "현을 바꾸면서 연속 16분음표를 고르게 연주하기",
+    hint: "초보 편곡 · 8분음표 검지·중지 교차, 코러스 C–G–D–A 연결",
+    src: "./scores/hysteria-beginner.alphatex",
     tab: "https://www.songsterr.com/a/wsa/muse-hysteria-bass-tab-s11430t4",
     publisher: "https://www.guitar-pro.com/tabs/t/3362-hysteria",
   },
