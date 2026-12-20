@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/* Bravura draws the notation glyphs alphaTab writes as <g class="at"><text>. */
+@font-face {
+  font-family: Bravura;
+  src: url("./fonts/Bravura.woff2") format("woff2");
+}
+
+@layer base {
+  body {
+    margin: 0;
+    color: #172842;
+    font:
+      13px/1.4 -apple-system,
+      BlinkMacSystemFont,
+      "Apple SD Gothic Neo",
+      sans-serif;
+  }
+  button,
+  input,
+  select {
+    border-radius: 7px;
+    min-height: 32px;
+  }
+  button,
+  select {
+    padding: 0 9px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  select {
+    max-width: 200px;
+    border: 1px solid #cbd5e3;
+  }
+  button:hover:enabled {
+    background: #dae5f6;
+    color: #122c56;
+  }
+  button:disabled {
+    opacity: 0.38;
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid #e58500;
+    outline-offset: 2px;
+  }
+}
+
+/* The score: alphaTab SVG rows or the chord grid, filled by lib/render-score.ts. */
+.paper {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 0;
+  gap: 12px;
+  text-align: center;
+  color: #455675;
+}
+.paper svg {
+  display: block;
+  cursor: pointer;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  fill: #151d2b;
+}
+.paper .at {
+  font: 36px/1 Bravura;
+}
+.paper svg rect[fill="#A5A5A5"] {
+  fill: #707b89;
+}
+.paper [data-playing="true"] {
+  background: #e5efff;
+  box-shadow: inset 3px 0 #1957cb;
+}
+.playback-cursor {
+  stroke: #1555df;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.82;
+}
+.chords {
+  display: grid;
+  text-align: left;
+  color: #14243c;
+  font-size: clamp(19px, 2vw, 32px);
+  font-weight: 700;
+}
+.chords div {
+  cursor: pointer;
+  padding: 12px;
+  border-left: 2px solid;
+  border-bottom: 1px solid #cad3df;
+  min-height: 115px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chords small {
+  display: block;
+  color: #536687;
+  font-size: 13px;
+}
