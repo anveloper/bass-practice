@@ -80,11 +80,7 @@ function videoFailure(code) {
       150: "이 영상은 외부 재생이 제한됩니다.",
       153: "사이트 출처를 확인할 수 없습니다. HTTPS 또는 로컬 HTTP로 열어 주세요.",
     }[code] || "영상을 불러오지 못했습니다.";
-  closeVideo(
-    reason +
-      (code ? " (" + code + ")" : "") +
-      " YouTube에서 보기를 이용하세요.",
-  );
+  closeVideo(reason + (code ? " (" + code + ")" : ""));
 }
 
 videoToggle.onclick = async () => {
@@ -135,7 +131,7 @@ videoToggle.onclick = async () => {
         onError: live(({ data }) => videoFailure(data)),
         onAutoplayBlocked: live(() => {
           v.message =
-            "자동 재생이 차단되었습니다. 영상의 재생 버튼을 누르거나 YouTube에서 보기를 이용하세요.";
+            "자동 재생이 차단되었습니다. 영상의 재생 버튼을 누르세요.";
           videoState(PAUSED);
         }),
       },

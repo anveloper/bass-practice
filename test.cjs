@@ -159,10 +159,7 @@ const run = (code) => vm.runInContext(code, context);
     "app.js",
   ])
     assert.ok(html.includes(`./${asset}?v=measure-2`));
-  for (const id of ["tab", "publisher"])
-    assert.ok(
-      html.includes(`<a id="${id}" target="_blank" rel="noopener noreferrer"`),
-    );
+  assert.doesNotMatch(html, /Songsterr|target="_blank"/);
   assert.match(html, /value="100" selected/);
   assert.equal(paper.children.length, 6);
   assert.ok(!nodes.pager);
@@ -170,9 +167,6 @@ const run = (code) => vm.runInContext(code, context);
   assert.match(
     html,
     /<details id="lesson" hidden>\s*<summary>개인 레슨 파일 \(선택\)<\/summary>/,
-  );
-  assert.ok(
-    html.indexOf("전체 베이스 악보 열기") < html.indexOf('id="video-toggle"'),
   );
   const jumpTo = (value) => {
     nodes.bar.value = String(value);
@@ -261,35 +255,18 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(cursor.parentNode, null);
   assert.equal(scheduled, null);
   paper.clientWidth = 354;
-  for (const [i, id] of ["s638410", "s450334", "s11430t4"].entries()) {
+  for (const i of [0, 1, 2]) {
     await library.children[i + 1].click();
     assert.equal(nodes.lesson.open, false);
-    assert.equal(nodes["print-score"].hidden, i === 0);
     assert.ok(nodes.alignment.hidden && !nodes.modes.hidden);
     assert.equal(run("active.score.masterBars.length"), [83, 97, 87][i]);
     assert.equal(run("active.score.tempo"), [105, 110, 93][i]);
-    assert.ok(nodes.tab.href.startsWith("https://www.songsterr.com/a/wsa/"));
-    assert.ok(nodes.tab.href.endsWith(id));
     assert.ok(
       nodes.detail.textContent.includes(
         ["3분 14초", "3분 33초", "3분 47초"][i],
       ),
     );
     assert.ok(!nodes.transport.hidden && !paper.hidden);
-    assert.equal(nodes.publisher.hidden, i === 0);
-    assert.equal(
-      nodes.publisher.href,
-      [
-        undefined,
-        "https://www.basslinepublishing.com/video-course/vulfpeck-dean-town/",
-        "https://www.guitar-pro.com/tabs/t/3362-hysteria",
-      ][i],
-    );
-    assert.equal(
-      nodes.watch.href,
-      "https://www.youtube.com/watch?v=" +
-        ["fcaWN3ZJnhs", "le0BLAEO93g", "3dm_5qWWDV8"][i],
-    );
     assert.equal(nodes.player.childElementCount, 0);
     assert.ok(!play.disabled && !nodes.song.hidden);
   }
@@ -387,7 +364,6 @@ const run = (code) => vm.runInContext(code, context);
   assert.equal(run("session.bar"), 1);
   const stale = player;
   await library.children[1].click();
-  assert.equal(nodes.publisher.href, undefined);
   assert.ok(stale.destroyed);
   for (const data of [100, 101, 150, 153]) {
     await toggle.click();
@@ -396,7 +372,6 @@ const run = (code) => vm.runInContext(code, context);
     player.events.onError({ data });
     assert.ok(player.destroyed);
     assert.ok(nodes["video-message"].textContent.includes(String(data)));
-    assert.ok(nodes.watch.href.endsWith("fcaWN3ZJnhs"));
   }
 
   await nodes.sample.click();

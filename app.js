@@ -232,15 +232,6 @@ function render() {
   if (entry.tab) {
     $("duration").textContent =
       `${entry.artist} · ${entry.label} · ${entry.duration}`;
-    $("edition").hidden = !(entry.publisher || entry.printScore);
-    $("print-score").hidden = !entry.printScore;
-    if (entry.printScore) $("print-score").href = entry.printScore;
-    else $("print-score").removeAttribute("href");
-    $("tab").href = entry.tab;
-    $("watch").href = "https://www.youtube.com/watch?v=" + entry.video;
-    $("publisher").hidden = !entry.publisher;
-    if (entry.publisher) $("publisher").href = entry.publisher;
-    else $("publisher").removeAttribute("href");
     $("filename").textContent = entry.filename || "";
   }
   $("transport").hidden = !entry.score;
@@ -282,7 +273,6 @@ async function select(entry, file) {
   jump.value = "";
   if (!file) {
     $("lesson").open = false;
-    $("edition").open = false;
     if (!entry.tab && mode === "Chords") mode = "ScoreTab";
   }
   window.scrollTo(0, 0);

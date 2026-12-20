@@ -35,24 +35,18 @@ const library = [
     artist: "Vulfpeck",
     video: "le0BLAEO93g",
     duration: "3분 33초",
-    printScore:
-      "https://freebasstranscriptions.com/transcriptions/vulfpeck-dean-town/",
     hint: "초보 편곡 · 8분음표 검지·중지 교차, 2마디 코드 사이 반음 연결",
     src: "./scores/dean-town-beginner.alphatex",
     tab: "https://www.songsterr.com/a/wsa/vulfpeck-dean-town-bass-tab-s450334",
-    publisher:
-      "https://www.basslinepublishing.com/video-course/vulfpeck-dean-town/",
   },
   {
     video: "3dm_5qWWDV8",
     label: "Hysteria",
     artist: "Muse",
     duration: "3분 47초",
-    printScore: "https://www.liamgaughan.com/hysteria.pdf",
     hint: "초보 편곡 · 8분음표 검지·중지 교차, 코러스 C–G–D–A 연결",
     src: "./scores/hysteria-beginner.alphatex",
     tab: "https://www.songsterr.com/a/wsa/muse-hysteria-bass-tab-s11430t4",
-    publisher: "https://www.guitar-pro.com/tabs/t/3362-hysteria",
   },
 ];
 const sample = { label: "It's a Vibe", src: "./scores/its-a-vibe.json" };
