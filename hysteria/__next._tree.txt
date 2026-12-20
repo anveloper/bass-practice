@@ -1,0 +1,5 @@
+:HL["/bass-practice/_next/static/chunks/0_jzcm5xdvb5y.css","style"]
+:HC["/",""]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":{"n":"slug","t":"d","k":"hysteria","s":["fonts"]},"h":131168,"c":"$Q2"}]]
+0:{"b":"x0zv59AAbNu3krG1RBYF8","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
