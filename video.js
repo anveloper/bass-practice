@@ -40,13 +40,17 @@ function videoControls(ready) {
   videoToggle.textContent = "영상 닫기" + (ready ? " · 합성음으로 전환" : "");
   $("calibration").textContent = video.calibrated
     ? "수동 보정"
-    : "미보정 · 첫 베이스 음이 들릴 때 눌러 주세요.";
+    : barTimes()
+      ? "원곡 마디 시각 적용"
+      : "미보정 · 첫 베이스 음이 들릴 때 눌러 주세요.";
   $("video-message").textContent =
     video.message ||
     (!video.ready
       ? "YouTube 연결 중…"
       : ready
-        ? "영상 소리만 재생합니다. 편곡이나 템포가 다르면 위치가 어긋날 수 있습니다."
+        ? barTimes()
+          ? "영상 소리만 재생합니다. 악보는 원곡의 마디 시각을 따라갑니다."
+          : "영상 소리만 재생합니다. 편곡이나 템포가 다르면 위치가 어긋날 수 있습니다."
         : "공식 영상만 재생합니다.");
 }
 
@@ -157,13 +161,49 @@ videoRate.onchange = () => {
   refreshRate();
 };
 
+// active.sync holds each bar's start in the recording (plus the end), measured from the audio.
+// Between those points score time is stretched linearly, so the bar follows the band's own tempo.
+const barTimes = () => (active.filename ? null : active.sync);
+function toVideo(t) {
+  const sync = barTimes();
+  if (!sync) return t;
+  const i = Math.max(
+    0,
+    timeline.bars.findLastIndex((b) => b.start <= t),
+  );
+  const bar = timeline.bars[i];
+  return (
+    sync[i] +
+    ((t - bar.start) / (bar.end - bar.start)) * (sync[i + 1] - sync[i])
+  );
+}
+function toScore(seconds) {
+  const sync = barTimes();
+  if (!sync) return seconds;
+  const i = Math.max(
+    0,
+    Math.min(
+      timeline.bars.length - 1,
+      sync.findLastIndex((s) => s <= seconds),
+    ),
+  );
+  const bar = timeline.bars[i];
+  return (
+    bar.start +
+    ((seconds - sync[i]) / (sync[i + 1] - sync[i])) * (bar.end - bar.start)
+  );
+}
+
 function followVideo() {
   if (!timeline?.bars.length || active.loading) return;
   const seconds = video.player.getCurrentTime();
   if (!Number.isFinite(seconds)) return;
   video.lastTime = seconds;
   const s = (session ??= { bar: startBar, cursor: 0 });
-  syncPosition(s, Math.max(0, Math.min(timeline.end, seconds - video.offset)));
+  syncPosition(
+    s,
+    Math.max(0, Math.min(timeline.end, toScore(seconds - video.offset))),
+  );
 }
 
 // Read only. Native seeks (including scrubbing while paused) never echo seekTo.
@@ -223,7 +263,7 @@ function toggleVideoPlayback() {
   if (!session) {
     const bar = timeline.bars.find((b) => b.index === startBar);
     if (!bar) return;
-    v.player.seekTo(Math.max(0, bar.start + v.offset), true);
+    v.player.seekTo(Math.max(0, toVideo(bar.start) + v.offset), true);
   }
   v.stopped = false;
   v.starting = true;
@@ -242,7 +282,7 @@ function setOffset(seconds) {
   updatePlayback();
 }
 $("tap").onclick = () =>
-  setOffset(video.player.getCurrentTime() - timeline.notes[0].start);
+  setOffset(video.player.getCurrentTime() - toVideo(timeline.notes[0].start));
 $("offset").onchange = () => setOffset($("offset").valueAsNumber);
 $("earlier").onclick = () => setOffset(video.offset - 0.1);
 $("later").onclick = () => setOffset(video.offset + 0.1);

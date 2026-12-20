@@ -158,7 +158,7 @@ const run = (code) => vm.runInContext(code, context);
     "video.js",
     "app.js",
   ])
-    assert.ok(html.includes(`./${asset}?v=measure-2`));
+    assert.ok(html.includes(`./${asset}?v=bar-sync-1`));
   assert.doesNotMatch(html, /Songsterr|target="_blank"/);
   assert.match(html, /value="100" selected/);
   assert.equal(paper.children.length, 6);
@@ -365,6 +365,18 @@ const run = (code) => vm.runInContext(code, context);
   const stale = player;
   await library.children[1].click();
   assert.ok(stale.destroyed);
+  // Measured bar times: the score follows the recording, not its own tempo.
+  await toggle.click();
+  player.ready();
+  const barAt = (i) => run(`library[1].sync[${i}]`);
+  assert.match(nodes.calibration.textContent, /원곡 마디 시각/);
+  assert.ok(
+    Math.abs(run("toVideo(timeline.bars[80].start)") - barAt(80)) < 1e-9,
+  );
+  player.time = (barAt(80) + barAt(81)) / 2;
+  player.playVideo();
+  assert.equal(run("session.bar"), 80);
+  await toggle.click();
   for (const data of [100, 101, 150, 153]) {
     await toggle.click();
     stale.events.onError({ data: 150 });
