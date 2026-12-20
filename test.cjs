@@ -158,7 +158,7 @@ const run = (code) => vm.runInContext(code, context);
     "video.js",
     "app.js",
   ])
-    assert.ok(html.includes(`./${asset}?v=bar-sync-1`));
+    assert.ok(html.includes(`./${asset}?v=float-video-1`));
   assert.doesNotMatch(html, /Songsterr|target="_blank"/);
   assert.match(html, /value="100" selected/);
   assert.equal(paper.children.length, 6);
@@ -376,6 +376,17 @@ const run = (code) => vm.runInContext(code, context);
   player.time = (barAt(80) + barAt(81)) / 2;
   player.playVideo();
   assert.equal(run("session.bar"), 80);
+  // The floating video stays at the bottom and moves up only while it would cover the playing bar.
+  const panel = nodes["video-panel"];
+  panel.offsetHeight = 200;
+  nodes.transport.rect = { top: 0, bottom: 50 };
+  run("marker").rect = { top: 100, bottom: 250 };
+  run("placeVideo()");
+  assert.equal(panel.style.top, "588px");
+  run("marker").rect = { top: 560, bottom: 700 };
+  run("placeVideo()");
+  assert.equal(panel.style.top, "62px");
+  delete nodes.transport.rect;
   await toggle.click();
   for (const data of [100, 101, 150, 153]) {
     await toggle.click();

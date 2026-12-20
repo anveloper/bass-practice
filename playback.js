@@ -91,6 +91,7 @@ function markBar(index, manual = false) {
     marker = next;
     marker?.setAttribute("data-playing", "true");
   }
+  if (video) placeVideo();
   if (
     !marker ||
     (!manual && (!session || !(session.output || video?.state === PLAYING)))
@@ -104,7 +105,8 @@ function markBar(index, manual = false) {
   if (!manual) session.followed = row;
   const { top, bottom } = row.getBoundingClientRect();
   const inset = $("transport").getBoundingClientRect().bottom;
-  if (top < inset || bottom > window.innerHeight)
+  // With the video open, scroll before the bar reaches the floating video's bottom spot.
+  if (top < inset || bottom > (video ? videoFloor() : window.innerHeight))
     window.scrollBy({
       top: top - inset - 6,
       behavior:

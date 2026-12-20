@@ -322,18 +322,33 @@ footer {
   white-space: nowrap;
 }
 
+/* Floats over the score; video.js moves it between bottom and top so it never covers the playing bar. */
 #video-panel {
-  width: min(100%, 480px);
-  margin: auto;
+  position: fixed;
+  top: calc(100vh - 230px);
+  right: 12px;
+  z-index: 2;
+  width: min(300px, calc(100vw - 24px));
+  padding: 6px;
+  background: white;
+  border: 1px solid #d6deea;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font-size: 12px;
+  transition: top 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  #video-panel {
+    transition: none;
+  }
 }
 #player iframe {
-  min-width: 200px;
   display: block;
   width: 100%;
   aspect-ratio: 16/9;
-  min-height: 200px;
   border: 0;
-  margin-bottom: 6px;
+  border-radius: 4px;
+  margin-bottom: 4px;
 }
 #alignment {
   display: flex;
@@ -348,21 +363,6 @@ footer {
   padding: 6px;
 }
 
-@media (min-width: 960px) {
-  .sheet:has(#video-panel:not([hidden])):has(#paper:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 480px);
-    align-items: start;
-    gap: 10px;
-  }
-  #video-panel {
-    grid-column: 2;
-    grid-row: 1;
-    position: sticky;
-    top: 80px;
-    margin: 0 auto;
-  }
-}
 @media (max-width: 760px) {
   button,
   select {

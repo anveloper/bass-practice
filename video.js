@@ -54,6 +54,25 @@ function videoControls(ready) {
         : "공식 영상만 재생합니다.");
 }
 
+// The floating video sits at the bottom, and at the top while the bottom spot would cover the playing bar.
+const FLOAT_GAP = 12;
+const videoFloor = () =>
+  window.innerHeight - $("video-panel").offsetHeight - FLOAT_GAP;
+function placeVideo() {
+  const panel = $("video-panel");
+  if (panel.hidden) return;
+  const low = videoFloor();
+  const high = $("transport").getBoundingClientRect().bottom + FLOAT_GAP;
+  const row = marker?.getBoundingClientRect();
+  const covers = (top) =>
+    !!row && row.bottom > top && row.top < top + panel.offsetHeight;
+  panel.style.top = (covers(low) && !covers(high) ? high : low) + "px";
+}
+window.addEventListener("scroll", placeVideo, { passive: true });
+window.addEventListener("resize", placeVideo);
+// The player grows once its iframe arrives; place it again then.
+new ResizeObserver(placeVideo).observe($("video-panel"));
+
 function resetMapping() {
   video.offset = 0;
   video.calibrated = false;
@@ -95,6 +114,7 @@ videoToggle.onclick = async () => {
 
   videoToggle.setAttribute("aria-expanded", true);
   $("video-panel").hidden = false;
+  placeVideo();
   videoRate.replaceChildren();
   updatePlayback();
   const live = (fn) => (event) => {
