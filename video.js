@@ -37,21 +37,13 @@ function videoControls(ready) {
   $("tap").disabled = !timeline?.notes.length;
   videoRate.disabled = !video?.ready;
   if (!video) return;
-  videoToggle.textContent = "영상 닫기" + (ready ? " · 합성음으로 전환" : "");
+  videoToggle.textContent = "영상 닫기";
   $("calibration").textContent = video.calibrated
-    ? "수동 보정"
+    ? "수동"
     : barTimes()
-      ? "원곡 마디 시각 적용"
-      : "미보정 · 첫 베이스 음이 들릴 때 눌러 주세요.";
-  $("video-message").textContent =
-    video.message ||
-    (!video.ready
-      ? "YouTube 연결 중…"
-      : ready
-        ? barTimes()
-          ? "영상 소리만 재생합니다. 악보는 원곡의 마디 시각을 따라갑니다."
-          : "영상 소리만 재생합니다. 편곡이나 템포가 다르면 위치가 어긋날 수 있습니다."
-        : "공식 영상만 재생합니다.");
+      ? "원곡 맞춤"
+      : "미보정";
+  $("video-message").textContent = video.message || "";
 }
 
 // The floating video sits at the bottom, and at the top while the bottom spot would cover the playing bar.
@@ -62,7 +54,7 @@ function placeVideo() {
   const panel = $("video-panel");
   if (panel.hidden) return;
   const low = videoFloor();
-  const high = $("transport").getBoundingClientRect().bottom + FLOAT_GAP;
+  const high = $("controls").getBoundingClientRect().bottom + FLOAT_GAP;
   const row = marker?.getBoundingClientRect();
   const covers = (top) =>
     !!row && row.bottom > top && row.top < top + panel.offsetHeight;
@@ -91,7 +83,7 @@ function closeVideo(message = "") {
   }
   $("video-panel").hidden = true;
   videoToggle.setAttribute("aria-expanded", false);
-  videoToggle.textContent = message ? "영상 다시 열기" : "공식 영상 보기";
+  videoToggle.textContent = message ? "영상 다시 열기" : "영상";
   $("video-message").textContent = message;
 }
 

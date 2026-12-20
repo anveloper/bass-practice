@@ -104,7 +104,7 @@ function markBar(index, manual = false) {
   if (!manual && session.followed === row) return;
   if (!manual) session.followed = row;
   const { top, bottom } = row.getBoundingClientRect();
-  const inset = $("transport").getBoundingClientRect().bottom;
+  const inset = $("controls").getBoundingClientRect().bottom;
   // With the video open, scroll before the bar reaches the floating video's bottom spot.
   if (top < inset || bottom > (video ? videoFloor() : window.innerHeight))
     window.scrollBy({

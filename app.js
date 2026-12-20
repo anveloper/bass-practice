@@ -230,8 +230,7 @@ function render() {
   $("song").hidden = !entry.tab;
   $("lesson").hidden = !entry.tab;
   if (entry.tab) {
-    $("duration").textContent =
-      `${entry.artist} · ${entry.label} · ${entry.duration}`;
+    $("duration").textContent = entry.artist;
     $("filename").textContent = entry.filename || "";
   }
   $("transport").hidden = !entry.score;

@@ -23,11 +23,10 @@ body {
 .toolbar,
 .songs,
 nav,
-.tools,
-#options,
+#controls,
 #modes,
 #tempo,
-.links,
+#song,
 #transport,
 #alignment {
   display: flex;
@@ -35,9 +34,7 @@ nav,
   gap: 5px;
 }
 .toolbar,
-.tools,
-#song,
-#transport,
+#controls,
 footer {
   padding: 4px clamp(6px, 1vw, 16px);
 }
@@ -73,18 +70,11 @@ summary {
   flex-wrap: wrap;
   justify-content: center;
 }
-.tools,
-#options,
-.links,
+#controls,
 #transport,
 #alignment {
   flex-wrap: wrap;
 }
-.tools {
-  justify-content: space-between;
-}
-.tools details,
-#options,
 #paper {
   min-width: 0;
 }
@@ -269,16 +259,32 @@ a {
 footer {
   text-align: right;
 }
-#transport {
+/* Everything above the score is one sticky line. */
+#controls {
   position: sticky;
   top: 0;
-  background: white;
-  border-block: 1px solid #d6deea;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  background: white;
+  border-bottom: 1px solid #d6deea;
+  gap: 4px 10px;
   font-size: 13px;
+}
+#transport {
+  gap: 6px;
+}
+#info {
+  position: relative;
+}
+#info p {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: 60vw;
+  padding: 6px 8px;
+  background: white;
+  border: 1px solid #d6deea;
+  border-radius: 6px;
 }
 #transport button {
   white-space: nowrap;
@@ -303,9 +309,6 @@ footer {
   stroke-width: 2.5;
   vector-effect: non-scaling-stroke;
   opacity: 0.82;
-}
-.links {
-  gap: 6px 12px;
 }
 #sample[aria-pressed="true"] {
   background: #d6e5ff;
@@ -351,16 +354,16 @@ footer {
   margin-bottom: 4px;
 }
 #alignment {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  font-size: 14px;
+  gap: 4px;
+  font-size: 12px;
+}
+#alignment button {
+  background: #edf1f7;
 }
 #offset {
-  width: 88px;
-  padding: 6px;
+  width: 64px;
+  padding: 0 4px;
+  border: 1px solid #bccada;
 }
 
 @media (max-width: 760px) {
@@ -418,23 +421,17 @@ footer {
   padding: 0 5px;
 }
 #song {
-  padding-block: clamp(16px, 4vw, 48px);
+  gap: 6px;
 }
-#song:has(+ #transport:not([hidden])) {
-  padding-block: 6px;
+#video-message {
+  padding: 2px clamp(6px, 1vw, 16px);
 }
-#song > div {
-  display: grid;
-  gap: 10px;
-}
-#video-message:empty,
-.tools:has(#info[hidden]):has(#modes[hidden]) {
+#video-message:empty {
   display: none;
 }
 #duration {
-  font-size: 15px;
   font-weight: 600;
-  word-break: keep-all;
+  white-space: nowrap;
 }
 #lesson {
   color: #51637c;
