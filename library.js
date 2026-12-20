@@ -16,12 +16,14 @@ const exercise =
 
 const library = [
   {
+    slug: "chromatic",
     label: "크로매틱",
     title: "크로매틱 1–2–3–4",
     hint: "4현 베이스 · E–A–D–G 왕복 후 한 프렛씩 이동",
     alphaTex: exercise,
   },
   {
+    slug: "maria-tambien",
     label: "Maria También (Live on KEXP)",
     artist: "Khruangbin",
     video: "fcaWN3ZJnhs",
@@ -42,6 +44,7 @@ const library = [
     tab: "https://www.songsterr.com/a/wsa/khruangbin-maria-tambien-live-on-kexp-bass-tab-s638410",
   },
   {
+    slug: "dean-town",
     label: "Dean Town",
     artist: "Vulfpeck",
     video: "le0BLAEO93g",
@@ -64,6 +67,7 @@ const library = [
   },
   {
     video: "3dm_5qWWDV8",
+    slug: "hysteria",
     label: "Hysteria",
     artist: "Muse",
     duration: "3분 47초",
@@ -84,4 +88,8 @@ const library = [
     tab: "https://www.songsterr.com/a/wsa/muse-hysteria-bass-tab-s11430t4",
   },
 ];
-const sample = { label: "It's a Vibe", src: "./scores/its-a-vibe.json" };
+const sample = {
+  slug: "its-a-vibe",
+  label: "It's a Vibe",
+  src: "./scores/its-a-vibe.json",
+};

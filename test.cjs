@@ -105,7 +105,15 @@ const context = vm.createContext({
       this[type] = handler;
     },
   },
-  location: { origin: "http://127.0.0.1:8000" },
+  location: { origin: "http://127.0.0.1:8000", hash: "" },
+  history: {
+    pushState(_, __, url) {
+      context.location.hash = url;
+    },
+    replaceState(_, __, url) {
+      context.location.hash = url;
+    },
+  },
   window: {
     addEventListener() {},
     scrollTo() {},
@@ -270,6 +278,13 @@ const run = (code) => vm.runInContext(code, context);
     assert.equal(nodes.player.childElementCount, 0);
     assert.ok(!play.disabled && !nodes.song.hidden);
   }
+  // Each practice has its own address: a reload opens the same one.
+  assert.equal(run("location.hash"), "#hysteria");
+  run('location.hash = "#dean-town"');
+  assert.equal(run("route() === library[2]"), true);
+  run('location.hash = "#nothing"');
+  assert.equal(run("route() === library[0]"), true);
+  run('location.hash = "#hysteria"');
   assert.deepEqual(
     requests,
     ["maria-tambien", "dean-town", "hysteria"].map(

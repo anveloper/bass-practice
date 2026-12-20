@@ -275,6 +275,13 @@ async function select(entry, file) {
     if (!entry.tab && mode === "Chords") mode = "ScoreTab";
   }
   window.scrollTo(0, 0);
+  // Each practice has its own address, so a reload reopens it.
+  if (location.hash !== "#" + entry.slug)
+    history[location.hash ? "pushState" : "replaceState"](
+      null,
+      "",
+      "#" + entry.slug,
+    );
   active = entry;
   timeline = null;
   $("error").textContent = "";
@@ -354,7 +361,13 @@ for (const button of $("modes").children)
     mode = button.dataset.mode;
     render();
   };
-select(library[0]);
+const route = () =>
+  [...library, sample].find((e) => "#" + e.slug === location.hash) ??
+  library[0];
+window.addEventListener("hashchange", () => {
+  if (route() !== active) select(route());
+});
+select(route());
 let width = paper.clientWidth;
 new ResizeObserver(() => {
   if (width !== paper.clientWidth) {
