@@ -29,6 +29,8 @@ describe("practices", () => {
     ["maria-tambien", 83, 105],
     ["dean-town", 97, 110],
     ["hysteria", 87, 93],
+    ["cant-stop", 102, 92],
+    ["around-the-world", 95, 96],
   ])("%s: arrangement bars and tempo match its measured bar times", (slug, bars, tempo) => {
     const practice = findPractice(slug);
     const score = parse(alphaTab, read(practice?.src ?? ""));
