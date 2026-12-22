@@ -61,7 +61,7 @@ export const practices: Practice[] = [
     artist: "Vulfpeck",
     video: "le0BLAEO93g",
     duration: "3분 33초",
-    hint: "초보 편곡 · 8분음표 검지·중지 교차, 2마디 코드 사이 반음 연결",
+    hint: "초보 편곡 · 16분음표 검지·중지 교차, 2마디 코드 사이 반음 연결",
     src: "/scores/dean-town-beginner.alphatex",
     sync: [
       -0.23, 1.96, 4.09, 6.29, 8.46, 10.58, 12.73, 14.9, 17.06, 19.23, 21.4, 23.54, 25.7, 27.9, 30.1, 32.31, 34.45,
@@ -79,7 +79,7 @@ export const practices: Practice[] = [
     artist: "Muse",
     video: "3dm_5qWWDV8",
     duration: "3분 47초",
-    hint: "초보 편곡 · 8분음표 검지·중지 교차, 코러스 C–G–D–A 연결",
+    hint: "초보 편곡 · 16분음표 검지·중지 교차, 코러스 C–G–D–A 연결",
     src: "/scores/hysteria-beginner.alphatex",
     sync: [
       2.65, 5.24, 7.79, 10.36, 12.97, 15.54, 18.12, 20.69, 23.26, 25.85, 28.42, 31, 33.58, 36.15, 38.73, 41.3, 43.87,

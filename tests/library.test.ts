@@ -43,6 +43,11 @@ describe("practices", () => {
     expect(timeline.bars.at(-1)?.end).toBeCloseTo((bars * 240) / tempo);
   });
 
+  it.each(["dean-town", "hysteria"])("%s: writes repeated 16ths out in full", (slug) => {
+    const score = parse(alphaTab, read(findPractice(slug)?.src ?? ""));
+    expect(score.tracks[0].staves[0].bars[1].voices[0].beats).toHaveLength(16);
+  });
+
   it("reads the sample's title and chords from JSON", () => {
     const data = JSON.parse(read("/scores/its-a-vibe.json"));
     const score = parse(alphaTab, data.alphaTex);
